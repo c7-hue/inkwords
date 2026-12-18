@@ -1,11 +1,11 @@
 <template>
   <div class="edit-article">
     <div class="edit-article__topbar">
-      <p class="edit-article__topbar__title">新建博客</p> 
+      <p class="edit-article__topbar__title">新建图文笔记</p>
       <yk-space align="center">
-        <yk-text type="secondary" v-show="nowMoment">{{ nowMoment }}保存</yk-text>  
+        <yk-text type="secondary" v-show="nowMoment">{{ nowMoment }}保存</yk-text>
         <yk-button type="secondary" @click="submit(0)">保存</yk-button>
-        <yk-button type="primary" @click="submit(1)">发布</yk-button>  
+        <yk-button type="primary" @click="submit(1)">发布</yk-button>
       </yk-space>
     </div>
     <div class="edit-article__workspace">
@@ -161,7 +161,6 @@ onBeforeRouteLeave(() => {
 
 if(router.currentRoute.value.query.id){
   id.value=Number(router.currentRoute.value.query.id)
-  console.log(id.value);
   getArticleDetail()
 }
 
@@ -185,7 +184,7 @@ if(router.currentRoute.value.query.id){
     width: 1540px;// 与下方编辑器和 AI 面板对齐
 
     &__title{
-      .font-xl();
+      font-size: 26px; line-height: 1.34;;
       font-weight: 600;
     }
   }

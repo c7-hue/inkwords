@@ -3,7 +3,7 @@
     <div class="edit-diary__topbar">
       <div>
         <p class="edit-diary__eyebrow">Diary</p>
-        <p class="edit-diary__topbar__title">新建日记</p>
+        <p class="edit-diary__topbar__title">新建随笔</p>
       </div>
       <yk-space>
         <yk-button type="secondary" @click="cancel">取消</yk-button>
@@ -22,29 +22,23 @@
           <input
             class="diary-title"
             placeholder="给今天起一个标题"
+            maxlength="50"
             v-model="diaryForm.title"
           />
 
           <textarea
             class="diary-content"
             placeholder="写下今天发生的小事、情绪、灵感，或者一段想保存下来的生活片段..."
+            maxlength="1600"
             v-model="diaryForm.content"
           />
 
           <div class="image-zone">
-            <div>
+            <div class="image-zone__text">
               <p>添加今日照片</p>
               <span>记录风景、美食、猫猫或者任何值得留下的瞬间</span>
             </div>
-            <yk-upload
-              :upload-url="uploadUrl"
-              :file-list="fileList"
-              accept="image/*"
-              @handle-success="handleSuccess"
-              @handle-delete="deletePhoto"
-            >
-              <yk-button type="secondary">上传图片</yk-button>
-            </yk-upload>
+            <UploadBox v-model="fileList" :multiple="true" accept="image/*" :limit="9" @remove="removePhoto" />
           </div>
         </section>
       </main>
@@ -53,12 +47,12 @@
         <section class="setting-card">
           <div class="card-title">
             <p>发布设置</p>
-            <span>补充这篇日记的状态</span>
+            <span>补充这篇随笔的信息</span>
           </div>
 
           <label class="field-block">
             <span>日期</span>
-            <input type="date" v-model="diaryForm.date" />
+            <input type="date" v-model="diaryForm.date" :max="today.date" />
           </label>
 
           <div class="field-block">
@@ -67,6 +61,7 @@
               <button
                 v-for="item in weather"
                 :key="item.id"
+                type="button"
                 class="weather-item"
                 :class="{ active: diaryForm.weather_id === item.id }"
                 @click="diaryForm.weather_id = item.id"
@@ -83,6 +78,7 @@
               <button
                 v-for="item in moods"
                 :key="item.id"
+                type="button"
                 :class="{ active: diaryForm.mood === item.id }"
                 @click="diaryForm.mood = item.id"
               >
@@ -118,38 +114,42 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { YkMessage } from '@yike-design/ui'
 import { weather } from '../utils/weather'
-import { baseUrl } from '../utils/env'
-import { createDiaryApi, deleteFileApi } from '../api'
+import { createDiaryApi } from '../api'
 import { useCode } from '../hooks/code'
+import { useFile } from '../hooks/files'
 import { useUserStore } from '../store/user'
+import UploadBox, { type UploadFile } from '../components/upload/UploadBox.vue'
 
 const date = new Date()
 const pad = (value: number) => String(value).padStart(2, '0')
 
+const todayDate = () => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+
 const diaryForm = reactive({
   title: '',
   content: '',
-  date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-  weather_id: 0,
+  date: todayDate(),
+  weather_id: null as number | null,
   mood: 0,
 })
 
 const router = useRouter()
 const userStore = useUserStore()
-const proxy: any = getCurrentInstance()?.proxy
 const { tackleCode } = useCode()
+const { deleteFile } = useFile()
 
-const uploadUrl = `${baseUrl}/upload`
-const fileList = ref<{ id: number; url: string; name: string; status: string; uid: number }[]>([])
+const fileList = ref<UploadFile[]>([])
 
 const today = computed(() => {
-  const selectedDate = diaryForm.date ? new Date(diaryForm.date) : new Date()
+  const selectedDate = diaryForm.date ? new Date(`${diaryForm.date}T12:00:00`) : new Date()
   const validDate = Number.isNaN(selectedDate.getTime()) ? new Date() : selectedDate
 
   return {
+    date: todayDate(),
     month: `${validDate.getFullYear()}.${pad(validDate.getMonth() + 1)}`,
     day: pad(validDate.getDate()),
   }
@@ -166,36 +166,16 @@ const currentWeatherName = computed(() => {
   return weather.find((item) => item.id === diaryForm.weather_id)?.name || '未选择'
 })
 
-const handleSuccess = (res: any) => {
-  if (!tackleCode(res.code)) return
-
-  const file = {
-    id: res.data.id,
-    url: res.data.url,
-    name: res.data.file_name || res.data.url,
-    status: 'success',
-    uid: Date.now(),
-  }
-  fileList.value.push(file)
-}
-
-const deletePhoto = (value: any) => {
-  const index = Array.isArray(value) ? value[0] : value
-  const file = fileList.value[index]
-  if (!file) return
-
-  deleteFileApi({
-    token: userStore.token,
-    filesId: file.id,
-  })
-  fileList.value.splice(index, 1)
+// 移除图片：还没保存的随笔，后端文件记录也一并删掉
+const removePhoto = (file: UploadFile) => {
+  if (file.id) deleteFile({ id: file.id, url: file.url })
 }
 
 const resetDiary = () => {
   diaryForm.title = ''
   diaryForm.content = ''
-  diaryForm.date = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-  diaryForm.weather_id = 0
+  diaryForm.date = todayDate()
+  diaryForm.weather_id = null
   diaryForm.mood = 0
   fileList.value = []
 }
@@ -207,23 +187,18 @@ const cancel = () => {
 
 const publishDiary = () => {
   if (!diaryForm.title.trim()) {
-    proxy?.$message?.({ type: 'warning', message: '请输入日记标题' })
+    YkMessage({ type: 'warning', message: '请输入随笔标题' })
     return
   }
 
   if (!diaryForm.content.trim()) {
-    proxy?.$message?.({ type: 'warning', message: '请输入日记内容' })
+    YkMessage({ type: 'warning', message: '请输入随笔内容' })
     return
   }
 
+  // 图片格式与库里的历史格式一致：空格分隔的 JSON 串
   const picture = fileList.value
-    .map((file) => JSON.stringify({
-      id: file.id,
-      url: file.url,
-      name: file.name,
-      status: file.status,
-      uid: file.uid,
-    }))
+    .map((file) => JSON.stringify({ id: file.id, url: file.url }))
     .join(' ')
 
   const selectedDate = new Date(`${diaryForm.date} 12:00:00`)
@@ -240,8 +215,8 @@ const publishDiary = () => {
   }
 
   createDiaryApi(request).then((res: any) => {
-    if (tackleCode(res.code)) {
-      proxy?.$message?.({ type: 'primary', message: '发布成功' })
+    if (tackleCode(res.code, res.message)) {
+      YkMessage({ type: 'success', message: '发布成功' })
       resetDiary()
       router.push('/diary')
     }
@@ -273,7 +248,7 @@ const publishDiary = () => {
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
 
     &__title {
-      .font-xl();
+      font-size: 26px; line-height: 1.34;;
       font-weight: 700;
       margin: 2px 0 0;
     }
@@ -282,7 +257,7 @@ const publishDiary = () => {
   &__eyebrow {
     margin: 0;
     color: @pcolor;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
     text-transform: uppercase;
   }
@@ -332,14 +307,14 @@ const publishDiary = () => {
     display: block;
     padding: 7px 0;
     background: @pcolor;
-    color: @white;
-    font-size: 12px;
+    color: #fff;
+    font-size: 14px;
   }
 
   strong {
     display: block;
     padding: 12px 0;
-    font-size: 28px;
+    font-size: 30px;
     color: @font-color-l;
     background: #fff;
   }
@@ -359,7 +334,7 @@ const publishDiary = () => {
   padding: 6px 0 20px;
   border-bottom: 1px solid @line-color-s;
   color: @font-color-l;
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
 
   &::placeholder {
@@ -373,7 +348,7 @@ const publishDiary = () => {
   resize: vertical;
   margin-top: 24px;
   color: @font-color-l;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.9;
 
   &::placeholder {
@@ -388,8 +363,8 @@ const publishDiary = () => {
   border-radius: 8px;
   padding: 18px 20px;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  gap: @space-m;
   background: #f8fafc;
 
   p {
@@ -400,7 +375,7 @@ const publishDiary = () => {
 
   span {
     color: @font-color-s;
-    font-size: 13px;
+    font-size: 15px;
   }
 }
 
@@ -420,7 +395,7 @@ const publishDiary = () => {
 
   p {
     margin: 0;
-    .font-l();
+    font-size: 20px; line-height: 1.4;;
     font-weight: 700;
   }
 
@@ -428,7 +403,7 @@ const publishDiary = () => {
     display: block;
     margin-top: 4px;
     color: @font-color-s;
-    font-size: 13px;
+    font-size: 15px;
   }
 }
 
@@ -482,7 +457,7 @@ const publishDiary = () => {
   }
 
   small {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   &.active {
@@ -504,7 +479,7 @@ const publishDiary = () => {
     gap: 8px;
 
     strong {
-      font-size: 12px;
+      font-size: 14px;
       color: @pcolor;
     }
 

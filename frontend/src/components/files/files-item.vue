@@ -1,7 +1,16 @@
 <template>
   <div class="file-item">
     <div class="file-item__img" :class="{'file-item--selected':props.data?.selected}">
-      <yk-image :src="url" width="200" height="200" :is-lazy="true" fit="contain" :preview="false"></yk-image>
+      <yk-image v-if="kind === 'image'" :src="url" width="200" height="200" :is-lazy="true" fit="contain" :preview="false"></yk-image>
+      <video v-else-if="kind === 'video'" class="file-item__media" :src="url" preload="metadata" controls></video>
+      <div v-else-if="kind === 'audio'" class="file-item__media file-item__media--audio">
+        <IconAudioFileOutline class="file-item__media-icon" />
+        <audio :src="url" controls preload="none"></audio>
+      </div>
+      <a v-else class="file-item__media file-item__media--file" :href="url" target="_blank" rel="noopener">
+        <IconFileOutline class="file-item__media-icon" />
+        <span>{{ props.data?.format }}</span>
+      </a>
       <yk-space class="file-item__img--tool" size="s">
         <IconDeleteOutline class="files__tool-delete" @click="deleteFile"/>
                <yk-popconfirm
@@ -9,7 +18,7 @@
         <IconSwitchOutline class="files__tool-switch"/>
       <template #content>
         <yk-scrollbar ref="scrollbar" height="148px" class="subset">
-          <div v-for="item in subsetStore.data" class="subset__item" 
+          <div v-for="item in subsetStore.data" :key="item.id" class="subset__item"
           :class="{'subset-selected':subsetSelectedId==item.id}"
           @click="changeOption(item.id)"
           >
@@ -20,22 +29,21 @@
     </yk-popconfirm>
       </yk-space>
       <div class="file-item__img--check" @click="checkFile">
-        <IconTickMinOutline style="color:#fff;font-size:24px"/>
+        <IconTickMinOutline style="color:#fff;font-size: 26px"/>
       </div>
     </div>
     <div class="file-item__name">
-    <p class="file-item__name-file">{{ $props.data?.url }}</p>
+    <p class="file-item__name-file">{{ name }}</p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import {ref} from 'vue'
+import { ref, computed } from 'vue'
 import type { FileData } from '../../utils/interface';
-import {computed} from 'vue'
-import {useSubsetStore} from '../../store/subset';
+import { useSubsetStore } from '../../store/subset';
+import { fileUrl } from '../../utils/env'
 import './files.less'
-import {baseImgUrl} from '../../utils/env'
 
 //store
 const subsetStore = useSubsetStore();
@@ -44,24 +52,42 @@ type FileItemProps={
   data:FileData
 }
 
-const props=withDefaults(defineProps<FileItemProps>(),{
-})
+const props=withDefaults(defineProps<FileItemProps>(),{})
 
 const emits=defineEmits(['changeSubsetId','delete','selected'])
-// 图片路径
-const url=computed(()=>{
-  return baseImgUrl+"/"+props.data?.url
+
+const IMAGE_EXTS = ['jpg','jpeg','png','gif','webp','bmp','avif']
+const VIDEO_EXTS = ['mp4','webm','mov','m4v']
+const AUDIO_EXTS = ['mp3','wav','ogg','m4a','flac','aac']
+
+// 按后端记录的扩展名决定用图片 / 视频 / 音频 / 附件哪种方式展示
+const ext = computed(() => String(props.data?.format || '').toLowerCase())
+const kind = computed(() => {
+  if (IMAGE_EXTS.includes(ext.value)) return 'image'
+  if (VIDEO_EXTS.includes(ext.value)) return 'video'
+  if (AUDIO_EXTS.includes(ext.value)) return 'audio'
+  return 'file'
+})
+
+// 文件地址
+const url = computed(() => fileUrl(props.data?.url))
+
+// 展示名：原文件名 + 扩展名
+const name = computed(() => {
+  const fileName = props.data?.file_name
+  if (!fileName) return props.data?.url || ''
+  return ext.value ? `${fileName}.${ext.value}` : fileName
 })
 
 //分类选择
-const subsetSelectedId=ref<number | string>(props.data?.subset_id);
+const subsetSelectedId=ref<number | string>(props.data?.subset_id ?? 0);
 //切换 分组
 const changeOption=(e:number | string)=>{
   subsetSelectedId.value=e;
 }
 
 function cancel() {
-  // proxy.$message({ type: 'warning', message: '你点击了取消按钮' })
+  // 关掉弹层即可
 }
 function confirm() {
   //如果当前选择与之前不同时
@@ -91,8 +117,12 @@ const checkFile=(event: Event)=>{
 .file-item{
   &__img{
     position:relative;
+    width: 200px;
+    height: 200px;
     border-radius:@radius-s;
     border:2px solid @bg-color-l;
+    box-sizing: border-box;
+    background: @bg-color-m;
     &--tool{
       position:absolute;
       right:@space-s;
@@ -102,6 +132,7 @@ const checkFile=(event: Event)=>{
         width: 32px;
         height: 32px;
         padding:8px;
+        box-sizing: border-box;
         background: rgba(255,255,255,0.56);
         border-radius:@radius-m;
         transition: all @animatb;// 过渡动画
@@ -118,7 +149,7 @@ const checkFile=(event: Event)=>{
     &--check{
       width: 26px;
       height: 26px;
-      border-radius: @radius-s;
+      border-radius:@radius-s;
       background: rgba(0, 0, 0, 0.5);
       position: absolute;
       left: @space-s;
@@ -133,7 +164,7 @@ const checkFile=(event: Event)=>{
         opacity: 0; // 初始时隐藏图标
         transition: opacity @animatb;
       }
-      
+
       &:hover {
         opacity: 1;
         background: @pcolor;
@@ -142,7 +173,35 @@ const checkFile=(event: Event)=>{
       }
     }
   }
-  
+
+  // 视频 / 音频 / 附件的占位
+  &__media{
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: @space-s;
+    border-radius: @radius-s;
+    overflow: hidden;
+    color: @font-color-s;
+    text-decoration: none;
+
+    &--audio audio{
+      width: 90%;
+    }
+
+    &--file:hover{
+      color: @pcolor;
+    }
+  }
+
+  &__media-icon{
+    width: 40px;
+    height: 40px;
+  }
+
   &:hover{
     background: @pcolor-1;
     .file-item__img--tool{

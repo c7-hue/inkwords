@@ -1,4 +1,4 @@
-import { ref, getCurrentInstance,onMounted  } from 'vue'
+import { ref, getCurrentInstance  } from 'vue'
 // 临时占位，moment 工具函数待补充
 import { times } from '../utils/moment'
 import { createArticleApi,updateArticleApi,articleApi,deleteArticleApi,gainArticleApi } from '../api/index'
@@ -12,7 +12,7 @@ export function useArticle(){
   const userStore=useUserStore()
   const {tackleCode} = useCode()
 
-  // 文章ID
+  // 笔记ID
   const id = ref<number>()
 
   const articleData=ref()
@@ -35,7 +35,7 @@ export function useArticle(){
     cover.value=e
   }
 
-  // 发布文章
+  // 发布笔记
   const nowMoment=ref()
   const submit=(e:number)=>{
   
@@ -61,7 +61,7 @@ export function useArticle(){
         token:userStore.token
       }
       createArticleApi(request).then((res:any)=>{
-        if(tackleCode(res.code)){
+        if(tackleCode(res.code, res.message)){
           if(e==0){
             id.value=res.data
             proxy.$message({ type:'primary', message:'保存成功'})
@@ -89,7 +89,7 @@ export function useArticle(){
         value,
       }
       updateArticleApi(request).then((res:any)=>{
-        if(tackleCode(res.code)){
+        if(tackleCode(res.code, res.message)){
           if(e==0){
             proxy.$message({ type:'primary', message:'保存成功'})
           }else if(e==1){
@@ -104,73 +104,40 @@ export function useArticle(){
     }
   }
 
-  // 获取文章
+  // 获取笔记
 const articleList = ref<ArticleData[]>([]);
-// 文章总数
+// 笔记总数
 const count = ref<number>(0);
 
 const getData=(req:any)=>{
-  articleApi(req).then((res:any)=>{
-    if(tackleCode(res.code)){
-      // 尝试从不同位置获取数据
-      const data = res.data || res;
-      
-      // 检查 count 是否存在
-      if('count' in res || 'count' in data){
-        count.value = res.count || data.count || 0;
-      }
-      
-      // 检查文章列表是否存在，API 返回的字段名是 result
-      let listData: ArticleData[] = [];
-      if(res.list){
-        listData = Array.isArray(res.list) ? [...res.list] : [];
-      } else if(data.list){
-        listData = Array.isArray(data.list) ? [...data.list] : [];
-      } else if(res.result){
-        listData = Array.isArray(res.result) ? [...res.result] : [];
-      } else if(data.result){
-        listData = Array.isArray(data.result) ? [...data.result] : [];
-      } else {
-        listData = [];
-      }
-      
-      // 如果有搜索关键词，进行前端过滤
-      if(req.searchTerm && req.searchTerm.trim()){
-        const searchTerm = req.searchTerm.toLowerCase();
-        articleList.value = listData.filter(item => {
-          return item.title.toLowerCase().includes(searchTerm) || 
-                 (item.introduce && item.introduce.toLowerCase().includes(searchTerm)) ||
-                 (item.label && item.label.some(label => label.toLowerCase().includes(searchTerm)));
-        });
-        // 更新count为过滤后的数量
-        count.value = articleList.value.length;
-      } else {
-        articleList.value = listData;
-      }
+  return articleApi(req).then((res:any)=>{
+    if(tackleCode(res.code, res.message)){
+      // 接口返回 { data: { count, result } }；搜索由后端按 searchTerm 完成
+      const data = res.data || {}
+      count.value = typeof data.count === 'number' ? data.count : 0
+      articleList.value = Array.isArray(data.result) ? data.result : []
     }
   }).catch((error:any)=>{
     console.error('API error:', error);
   })
 }
 
-// 删除文章
+// 删除笔记；resolve 是否删除成功，成功后由调用方重新拉取列表（保证分页总数正确）
 const deleteArticle = (id: number) => {
   const request = {
     token: userStore.token,
     articleId: id,
   }
-
-  deleteArticleApi(request).then((res: any) => {
-    if (tackleCode(res.code)) {
-      articleList.value = articleList.value.filter((obj: any) => {
-        return obj.id !== id
-      })
+  return deleteArticleApi(request).then((res: any) => {
+    if (tackleCode(res.code, res.message)) {
       proxy.$message({ type: 'primary', message: '删除完成' })
+      return true
     }
+    return false
   })
 }
 
-//获取文章详情
+//获取笔记详情
 const defaultArticle = ref()
 const getArticleDetail = () => {
     let request = {
@@ -178,7 +145,7 @@ const getArticleDetail = () => {
         articleId: id.value,
     }
     gainArticleApi(request).then((res: any) => {
-        if (tackleCode(res.code)) {
+        if (tackleCode(res.code, res.message)) {
             let content = res.data.content
             let cover = res.data.cover
             let formData = res.data
@@ -188,7 +155,10 @@ const getArticleDetail = () => {
             delete formData.content
             delete formData.state
             if(formData.label){
-              formData.label=formData.label.split(',')
+              // 标签在库里是逗号串；空串不能拆成一个空标签
+              formData.label=String(formData.label).split(',').map((s: string) => s.trim()).filter(Boolean)
+            }else{
+              formData.label=[]
             }
 
             defaultArticle.value = [content, formData,cover]
@@ -196,11 +166,6 @@ const getArticleDetail = () => {
     })
 }
 
-onMounted(()=>{
-  if(id.value){
-    getArticleDetail()
-  }
-})
   return {
     articleData,
     form,

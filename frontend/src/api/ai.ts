@@ -19,10 +19,21 @@ interface AIStreamEvent {
   error?: string
 }
 
-export const chatWithAI = (message: string, context: AIChatContext[] = []) => {
+export interface AIChatOptions {
+  // 默认 true：ai-service 在线时先检索平台笔记再回答（全局助手用）。
+  // 编辑器里的创作请求传 false：不检索，直接让对话大模型生成，避免检索问答的口径混进创作内容
+  rag?: boolean
+}
+
+export const chatWithAI = (
+  message: string,
+  context: AIChatContext[] = [],
+  options: AIChatOptions = {},
+) => {
   return axios.post<AIChatResponse, AIChatResponse>('/ai/chat', {
     message,
     context,
+    rag: options.rag ?? true,
   })
 }
 export const streamChatWithAI = async (
@@ -30,6 +41,7 @@ export const streamChatWithAI = async (
   context: AIChatContext[] = [],
   onDelta: (content: string) => void,
   signal?: AbortSignal,
+  options: AIChatOptions = {},
 ) => {
   const token = getAccessToken()
   const response = await fetch(`${baseUrl}/ai/chat-stream`, {
@@ -38,7 +50,7 @@ export const streamChatWithAI = async (
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ message, context }),
+    body: JSON.stringify({ message, context, rag: options.rag ?? true }),
     signal,
   })
 

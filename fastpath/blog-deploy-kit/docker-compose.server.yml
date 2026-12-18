@@ -31,7 +31,7 @@ services:
       DB_HOST: db
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      DB_NAME: xxblog
+      DB_NAME: aicreator
       AI_SERVICE_URL: http://ai-service:3002
     depends_on:
       - db
@@ -54,7 +54,7 @@ services:
       DB_HOST: db
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      DB_NAME: xxblog
+      DB_NAME: aicreator
     depends_on:
       - db
     restart: unless-stopped
@@ -65,7 +65,7 @@ services:
     environment:
       TZ: Asia/Shanghai
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: xxblog
+      MYSQL_DATABASE: aicreator
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci

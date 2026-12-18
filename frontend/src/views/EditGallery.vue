@@ -1,7 +1,7 @@
 <template>
   <div class="edit-gallery">
     <div class="edit-gallery__topbar">
-      <p class="edit-gallery__topbar__title">新建摄影图库</p>
+      <p class="edit-gallery__topbar__title">新建图片</p>
       <yk-space>
         <yk-button type="secondary" @click="cancel">取消</yk-button>
         <yk-button type="primary" @click="submit(1)">发布</yk-button>  
@@ -54,7 +54,7 @@ const cancel=()=>{
     justify-content: space-between;
     align-items: center;
     &__title{
-      .font-xl();
+      font-size: 26px; line-height: 1.34;;
       font-weight: 600;
     }
   }

@@ -1,114 +1,92 @@
 <template>
+  <!-- 卡片用普通 flex 列：yk-space 默认 align=start 会让子元素按内容收缩，标题行和底部数据对不齐 -->
   <div class="gallery-item">
-    <yk-space size="s" dir="vertical">  <!--间距-xl  -->
-      <div class="gallery-item__image">
-        <div class="gallery-item__cover">
-          <yk-image :src="cover" width="238" height="160" :is-lazy="true" :preview="false" fit="cover" />
-        </div>
-        <yk-space :size="2">
-          <div class="gallery-item__image--left image-div">
-        <yk-image :src="baseImgUrl+'/'+content![0].url" width="78" height="78" :is-lazy="true" 
-           :preview="false" fit="cover" v-if="content![0]"/>   
-           </div> 
-          <div class="gallery-item__image--center image-div">
-        <yk-image :src="baseImgUrl+'/'+content![1].url" width="78" height="78" :is-lazy="true" 
-           :preview="false" fit="cover" v-if="content![1]"/>    
-          </div>
-          <div class="gallery-item__image--right image-div">
-            <yk-image :src="baseImgUrl+'/'+content![2].url" width="78" height="78" :is-lazy="true"  
-           :preview="false" fit="cover" v-if="content![2]"/>   
-          </div>
-        </yk-space>
-            <yk-space class="gallery-item__control" :size="4">
-              <IconFillOutline @click="updateGallery"/>
-               <yk-popconfirm trigger="click" placement="top" title="确定删除" content="删除将不可恢复" 
-                @confirm="deletegallery(props.data!.id)">
-                  <IconDeleteOutline/>
-               </yk-popconfirm>
-            </yk-space>
+    <div class="gallery-item__image">
+      <div class="gallery-item__cover">
+        <yk-image :src="cover" width="238" height="160" :is-lazy="true" :preview="false" fit="cover" />
       </div>
-      <div style="width: 100%;">
-        <p class="gallery-item__title" v-html="title"></p>
-        <div class="gallery-item__data">
-          <yk-space size="l">
-             <yk-space>
-              <yk-text type="third">
-                查看
-                {{props.data?.views}}
-              </yk-text>
-              <yk-text type="third">
-                喜欢
-                {{props.data?.praise}}
-              </yk-text>
-            </yk-space>
-          </yk-space>
-            <yk-text type="third">{{ moment(props.data?.moment!) }}</yk-text>
-
+      <!-- 封面下面固定三格缩略图，取内容里前三张图；没有图的那一格留空 -->
+      <div class="gallery-item__thumbs">
+        <div v-for="index in 3" :key="index" class="gallery-item__thumb" :class="`gallery-item__thumb--${index}`">
+          <yk-image v-if="thumbs[index - 1]" :src="thumbs[index - 1]" width="78" height="78" :is-lazy="true"
+            :preview="false" fit="cover" />
         </div>
       </div>
-    </yk-space>
+      <div class="gallery-item__control">
+        <IconFillOutline @click="updateGallery" />
+        <yk-popconfirm trigger="click" placement="top" title="确定删除" content="删除将不可恢复"
+          @confirm="deletegallery(props.data!.id)">
+          <IconDeleteOutline />
+        </yk-popconfirm>
+      </div>
+    </div>
+    <p class="gallery-item__title" v-html="title"></p>
+    <div class="gallery-item__data">
+      <yk-text type="third">查看 {{ props.data?.views ?? 0 }}</yk-text>
+      <yk-text type="third">喜欢 {{ props.data?.praise ?? 0 }}</yk-text>
+      <yk-text type="third">{{ moment(props.data?.moment!) }}</yk-text>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { ArticleData } from '../../utils/interface';
-import {ref,watch,computed} from 'vue'   
+import { ref, watch, computed } from 'vue'
 import { moment } from '../../utils/moment';
-import {baseImgUrl} from '../../utils/env'
-import router from '../../router' 
-import {highlightKeywords} from '../../utils/highlight'
+import { fileUrl } from '../../utils/env'
+import router from '../../router'
+import { highlightKeywords } from '../../utils/highlight'
 
-type galleryItemProps={
-  data?:ArticleData;
-  searchTerm?:string;
+type galleryItemProps = {
+  data?: ArticleData;
+  searchTerm?: string;
 }
-const props=defineProps<galleryItemProps>() 
+const props = defineProps<galleryItemProps>()
 
-const emits=defineEmits(['delete','state'])
+const emits = defineEmits(['delete', 'state'])
 
-// 封面地址
-const cover=computed(()=>{
-  return baseImgUrl+'/'+props.data?.cover || '' 
+// 封面地址（库里可能存文件名，也可能存完整地址，统一走 fileUrl）
+const cover = computed(() => fileUrl(props.data?.cover))
+
+// 内容里的图片地址：content 是多个 {"url":"..."} 用空格拼起来的，解析不了的历史数据直接跳过
+const thumbs = computed<string[]>(() => {
+  const raw = String(props.data?.content || '').trim()
+  if (!raw) return []
+  const list: string[] = []
+  for (const part of raw.split(' ')) {
+    if (!part) continue
+    try {
+      const parsed = JSON.parse(part)
+      const url = typeof parsed === 'string' ? parsed : parsed?.url
+      if (url) list.push(fileUrl(url))
+    } catch {
+      // 不是 JSON 的旧记录按纯文件名处理
+      list.push(fileUrl(part))
+    }
+  }
+  return list.slice(0, 3)
 })
 
-// 内容
-const content=computed(()=>{
-  if(props.data?.content){
-    let contentList=props.data?.content.split(' ')
-    return contentList.map((obj:string)=>JSON.parse(obj))
-  }else{
-    return ""
-  } 
-})
-
-// 删除图库 
-const deletegallery=(id:number)=>{
-  emits('delete',id)
+// 删除
+const deletegallery = (id: number) => {
+  emits('delete', id)
 }
-// 修改编辑图库
-const updateGallery=()=>{
+// 编辑
+const updateGallery = () => {
   router.push({
-    path:'/editgallery',
-    query:{
-      id:props.data!.id,
+    path: '/editgallery',
+    query: {
+      id: props.data!.id,
     }
   })
 }
 
-// 高亮标题和简介
-const introduce = ref(props.data?.introduce)
-const title = ref(props.data?.title)  
-const heightLight = (key?: string) => {
-  if (props.data?.introduce) {
-    introduce.value = highlightKeywords(props.data?.introduce, key)
-  }
-  title.value = highlightKeywords(props.data?.title!, key)
-}
-
+// 标题高亮：highlightKeywords 会先转义再包 <span>，所以可以安全地用 v-html
+const title = ref(highlightKeywords(props.data?.title ?? '', props.searchTerm))
 watch(
-  () => props.searchTerm,
-  (e) => {
-    heightLight(e)
+  () => [props.data?.title, props.searchTerm] as const,
+  ([text, key]) => {
+    title.value = highlightKeywords(text ?? '', key)
   }
 )
 </script>
@@ -118,6 +96,7 @@ watch(
   border-radius: @radius-m;
   background: @bg-color-l;
   width: 238px;
+  box-sizing: border-box;
   &__cover{
     position: relative;
     border-radius: @radius-m @radius-m 0 0;// 上圆角
@@ -125,32 +104,26 @@ watch(
     flex: none;
     padding-bottom: 2px;
   }
-  &__image--left{
-    border-radius:  0 0 0 @radius-m;
-    overflow: hidden;
+  &__thumbs{
+    display: flex;
+    gap: 2px;
   }
-  &__image--right{
-    border-radius: 0 0 @radius-m 0;// 右下圆角
-    overflow: hidden;
-  }
-  .image-div{
+  &__thumb{
     width: 78px;
     height: 78px;
     background: @gray-2;
-  }
-  &__unpublish{
-    position: absolute;
-    bottom: 0;
-    width: 100%;
-    text-align: center;
-    background: rgba(43, 90, 237, 0.8);
-    line-height: 36px;
-    color: @white;// 白色字体
-    font-weight: 600;
+    overflow: hidden;
+    &--1{
+      border-radius: 0 0 0 @radius-m;
+    }
+    &--3{
+      border-radius: 0 0 @radius-m 0;// 右下圆角
+    }
   }
   &__title{
-    .font-l();// 引入字体大小l  18像素
-    padding-top: @space-m;// 上外边距
+    font-size: 20px; line-height: 1.4;;// 引入字体大小l  18像素
+    margin: 0;
+    padding: @space-m @space-s 0;// 上外边距
     font-weight: 600;
     overflow: hidden;
     display: -webkit-box;// 限制显示行数
@@ -164,16 +137,19 @@ watch(
     display: flex;
     justify-content: space-between;
     align-items: center;
+    box-sizing: border-box;
+    padding: @space-s @space-s @space-m;
   }
   &__control{
     position:absolute;// 绝对定位
     top: @space-l;// 顶部外边距
     right: @space-l;// 右外边距
+    display: flex;
     background: rgba(255, 255, 255, 0.56);
     border-radius: @radius-m;
     padding: @space-s;
     opacity: 0;// 初始透明度为0
- &:hover{
+    &:hover{
         background: rgba(255, 255, 255, 0.64);
         backdrop-filter: blur(2px);
         color: @pcolor;
@@ -188,9 +164,8 @@ watch(
         color: @pcolor;
       }
     }
-   
   }
-   &:hover{
+  &:hover{
       .gallery-item__control{
         opacity: 1;// 悬停时透明度为1
       }

@@ -31,7 +31,7 @@ const rawlabel=()=>{
     token :userStore.token,
   }
   labelApi(request).then((res:any)=>{
-    if(tackleCode(res.code)){
+    if(tackleCode(res.code, res.message)){
       // console.log(res);
       label.value = [...res.data]
     }
@@ -56,7 +56,7 @@ function confirm(){
       }
     }
     addLabelApi(request).then((res:any)=>{
-      if(tackleCode(res.code)){
+      if(tackleCode(res.code, res.message)){
         // console.log(res);
         let lab ={
           id:res.data,
@@ -79,7 +79,7 @@ const deleteLabel = (e: number | string) => {
     token: userStore.token
   }
   deleteLabelApi(request).then((res: any) => {
-    if (tackleCode(res.code)) {
+    if (tackleCode(res.code, res.message)) {
       // 前端数组静态删除
       label.value = label.value.filter(
         (obj: { id: number | string }) => {

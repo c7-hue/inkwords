@@ -14,11 +14,15 @@ export interface LoginRequest {
 export interface RegisterRequest {
   name: string
   password: string
+  nickname?: string
 }
 
 export interface LoginUser {
   id: number
   name: string
+  nickname?: string
+  avatar?: string
+  role?: number
   token: string
 }
 

@@ -1,13 +1,13 @@
 <template>
   <div class="diary">
-    <yk-space dir="vertical" size="xl" style="width: 100%;padding-bottom:24px ;">
-       <diaryItemView v-for="item in diaryList" :key="item.id" :data="item" @delete="deleteDiary" :searchTerm="props.searchTerm"></diaryItemView>
-    </yk-space>
-    <div class="pagination" v-show="count/props.pageSize > 1"> 
-      <yk-pagination :total="count" size="m" @change="changePage" :default-page-size="props.pageSize"></yk-pagination>  
+    <div class="diary__list">
+      <diaryItemView v-for="item in diaryList" :key="item.id" :data="item" :searchTerm="props.searchTerm" @delete="deleteDiary"></diaryItemView>
     </div>
-      <div class="empty" v-show="count==0">
-      <yk-empty description="暂无数据" type="secondary"></yk-empty>
+    <div class="pagination" v-show="count/props.pageSize > 1">
+      <yk-pagination :total="count" size="m" @change="changePage" :default-page-size="props.pageSize"></yk-pagination>
+    </div>
+    <div class="empty" v-show="loaded && count==0">
+      <yk-empty description="还没有随笔，在右侧写下第一篇吧" type="secondary"></yk-empty>
     </div>
   </div>
 </template>
@@ -18,10 +18,9 @@ import {ref,onMounted,getCurrentInstance,watch} from 'vue'
 import diaryItemView from './diary-item.vue'
 import {useCode} from '../../hooks/code'
 import {useUserStore} from '../../store/user'
-import {diaryApi,deleteDiaryApi} from '../../api/index'  
+import {diaryApi,deleteDiaryApi} from '../../api/index'
 
 const userStore = useUserStore()
-
 
 const {tackleCode}=useCode()
 
@@ -30,7 +29,6 @@ const proxy:any=getCurrentInstance()?.proxy
 type DiaryProps={
   pageSize:number,
   searchTerm?:string,
-  newDiary?:DiaryDate,
 }
 
 const props=withDefaults(defineProps<DiaryProps>(),{
@@ -39,64 +37,62 @@ const props=withDefaults(defineProps<DiaryProps>(),{
 
 const request={
   token:userStore.token,
-  pageSize:props.pageSize, 
+  pageSize:props.pageSize,
   nowPage:1,
   searchTerm:props.searchTerm,
   count:true,
 }
 
-
-//获取日记
-// 日记
+// 随笔列表
 const diaryList = ref<DiaryDate[]>([]);
-// 日记总数
+// 总数
 const count = ref<number>(0);
+// 首次请求是否已返回（避免加载前闪一下空状态）
+const loaded = ref(false)
 
 const getData = (e: boolean) => {
   request.count = e
 
   diaryApi(request).then((res: any) => {
-    if (tackleCode(res.code)) {
-      // console.log(res)
+    if (tackleCode(res.code, res.message)) {
       if (e) {
         count.value = res.data.count
       }
-      diaryList.value = res.data.list;
+      diaryList.value = Array.isArray(res.data.list) ? res.data.list : []
+      loaded.value = true
     }
   })
 }
 
+// 新发布一篇后由父组件调用：重新拉取，保证排序和总数正确
+const refresh = () => {
+  request.nowPage = 1
+  getData(true)
+}
+
 // 删除
 const deleteDiary = (e: number) => {
-
-  let request = {
+  const payload = {
     token: userStore.token,
     diaryId: e,
   }
-  deleteDiaryApi(request).then((res: any) => {
-    if (tackleCode(res.code)) {
-      diaryList.value = diaryList.value.filter((obj: any) => {
-        return obj.id !== e
-      })
+  deleteDiaryApi(payload).then((res: any) => {
+    if (tackleCode(res.code, res.message)) {
+      // 当前页删空了就退回上一页
+      if (diaryList.value.length === 1 && request.nowPage > 1) {
+        request.nowPage -= 1
+      }
+      getData(true)
       proxy.$message({ type: 'primary', message: '删除完成' })
     }
   })
 }
 
-
 // 翻页
 const changePage=(e:number)=>{
-  request.nowPage=e; // 📄 更新当前页码（比如从1变成2）
-  getData(false);// 🔄 重新加载数据，但不更新总数
+  request.nowPage=e;
+  getData(false);
 }
-
-watch(
-  // 监听新建的日记
-  ()=>props.newDiary!,
-  (e?:DiaryDate)=>{
-    if (e) diaryList.value.unshift(e)
-  }
-)
 
 watch(
   // 监听搜索关键词变化
@@ -104,21 +100,27 @@ watch(
   (e?:string)=>{
     request.nowPage=1;
     request.searchTerm=e;
-    count.value=0;
     getData(true);
   }
 )
 
-onMounted(()=>{//组件挂载时获取日记  就是默认获取数据
+onMounted(()=>{
   getData(true)
 })
+
+defineExpose({ refresh })
 </script>
 
 <style lang="less" scoped>
  .diary{
   width: 100%;
 
-  
+  &__list{
+    display: flex;
+    flex-direction: column;
+    gap: @space-xl;
+  }
+
  .pagination{
     padding:@space-s 0;
     display: flex;

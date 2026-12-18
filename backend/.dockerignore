@@ -1,6 +1,6 @@
 node_modules
 .env
 *.log
-test_*.js
-test.txt
-data/blog.db
+test
+# 上传图片、头像和导出文件由持久卷管理，不烘进镜像
+data/

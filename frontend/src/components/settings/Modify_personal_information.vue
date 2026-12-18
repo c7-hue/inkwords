@@ -32,6 +32,18 @@
         <yk-text>邮箱</yk-text>
         <yk-input v-model="email" placeholder="请输入邮箱"></yk-input>
       </div>
+
+      <!-- 简介 -->
+      <div class="modify-info__field">
+        <yk-text>简介</yk-text>
+        <yk-text-area
+          v-model="bio"
+          placeholder="介绍一下自己（200 字以内）"
+          :max-length="200"
+          show-word-limit
+          :auto-size="{ minRows: 2, maxRows: 4 }"
+        ></yk-text-area>
+      </div>
     </yk-space>
 
     <template #footer>
@@ -63,6 +75,7 @@ const cropperRef = ref<InstanceType<typeof AvatarCropper>>()
 // 表单数据
 const nickname = ref('')
 const email = ref('')
+const bio = ref('') // 个人简介
 const avatar = ref('') // 存在数据库里的文件名
 const avatarUrl = ref('') // 展示用的完整地址
 
@@ -70,9 +83,10 @@ const avatarUrl = ref('') // 展示用的完整地址
 const open = async () => {
   visible.value = true
   await getUserInfoApi({ token: userStore.token }).then((res: any) => {
-    if (tackleCode(res.code)) {
+    if (tackleCode(res.code, res.message)) {
       nickname.value = res.data.nickname
       email.value = res.data.email
+      bio.value = res.data.bio || ''
       avatar.value = res.data.avatar
       avatarUrl.value = res.data.avatar ? `${baseUrl}/files/${res.data.avatar}` : ''
     }
@@ -92,10 +106,15 @@ const chooseAvatar = (e: Event) => {
   cropperRef.value?.open(file)
 }
 
-// 裁剪并上传成功后更新头像
-const onCropped = (fileName: string) => {
+// 裁剪并上传成功 → 立即写库生效（头像即选即换，不用等表单保存）
+const onCropped = async (fileName: string) => {
   avatar.value = fileName
   avatarUrl.value = `${baseUrl}/files/${fileName}`
+  const res: any = await updateUserInfoApi({ token: userStore.token, avatar: fileName })
+  if (res && tackleCode(res.code, res.message)) {
+    userStore.setUser({ id: res.data.id, name: res.data.name, nickname: res.data.nickname, avatar: res.data.avatar })
+    YkMessage({ type: 'primary', message: '头像已更新' })
+  }
 }
 
 // 保存
@@ -109,10 +128,11 @@ const save = () => {
     token: userStore.token,
     nickname: nickname.value,
     email: email.value,
+    bio: bio.value,
     avatar: avatar.value,
   }).then((res: any) => {
     saving.value = false
-    if (tackleCode(res.code)) {
+    if (tackleCode(res.code, res.message)) {
       YkMessage({ type: 'primary', message: '修改成功' })
       visible.value = false
       // 同步到本地存储（头像/昵称，登录账号不变）

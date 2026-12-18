@@ -2,52 +2,50 @@
   <div class="diary-editor">
     <div class="diary-editor__form">
       <div class="diary-editor__top">
-         <input type="text" class="diary-editor__title" placeholder="请输入标题" v-model="diaryForm.title"/>
-         
+         <input type="text" class="diary-editor__title" placeholder="请输入标题" v-model="diaryForm.title" maxlength="50"/>
+
          <yk-popover placement="bottomRight" title="选择天气">
           <template #content>
             <yk-space wrap :size="[32,20]" style="padding:16px 0 16px 14px">
-              <!-- 这里的 :src 直接使用 item.icon，因为在 ts 文件里已经是处理过的路径了 -->
-              <div class="diary-editor__weather" v-for="item in weather" 
+              <div class="diary-editor__weather" v-for="item in weather" :key="item.id"
               :class="{'selected': diaryForm.weather_id === item.id}" @click="selectWeather(item.id)">
-                <img :src="item.icon" />
+                <img :src="item.icon" :alt="item.name" />
               </div>
             </yk-space>
           </template>
-          
+
           <!-- 这里显示当前选中的天气图标 -->
-          <img :src="weather[diaryForm.weather_id]?.icon" />
+          <img :src="currentWeather?.icon" :alt="currentWeather?.name" />
          </yk-popover>
       </div>
 
-      <yk-text-area v-model="diaryForm.content" :max-length="1600" placeholder="请输入..." 
+      <yk-text-area v-model="diaryForm.content" :max-length="1600" placeholder="请输入..."
       :auto-size="{minRows:24,maxRows:24}" />
-      
+
       <div class="diary-editor__picture">
-        <yk-upload :uploadUrl="uploadUrl" :file-list="fileList" accept="image/*" 
-        @handleSuccess="handleSuccess" @handleDelete="deletePhoto" />
+        <UploadBox v-model="fileList" :multiple="true" accept="image/*" :limit="9" @remove="deletePhoto" />
       </div>
     </div>
 
     <div class="diary-editor__foot">
       <yk-space size="s">
         <yk-button type="secondary" @click="cancel">取消</yk-button>
-        <yk-button @click="newDiary">新建笔记</yk-button>
+        <yk-button @click="newDiary">发布随笔</yk-button>
       </yk-space>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref,getCurrentInstance } from 'vue'
+import { computed, ref, getCurrentInstance } from 'vue'
+import { YkMessage } from '@yike-design/ui'
 import { weather } from '../../utils/weather';
 import type { DiaryDate } from '../../utils/interface';
-import {baseUrl} from '../../utils/env'
-import {useFile} from '../../hooks/files' 
-import type {FileData} from '../../utils/interface'
-import {useCode} from '../../hooks/code'
-import {useUserStore} from '../../store/user'
-import {createDiaryApi} from '../../api/index'
+import { useFile } from '../../hooks/files'
+import { useCode } from '../../hooks/code'
+import { useUserStore } from '../../store/user'
+import { createDiaryApi } from '../../api/index'
+import UploadBox, { type UploadFile } from '../upload/UploadBox.vue'
 
 const userStore = useUserStore()
 
@@ -57,80 +55,56 @@ const proxy: any = getCurrentInstance()?.proxy
 
 const {tackleCode}=useCode()
 
-// 初始化时明确赋值 weatherId: 0
-const diaryForm = ref<DiaryDate>({
-  id: 0,
-  title: '',
-  weather_id: 0,
-  moment: new Date(),
-  content: '',
-  picture: '',
-})
-
-// 上传地址
-const uploadUrl = `${baseUrl}/upload`
-type UploadFile = { url: string; id: number; name: string; status: string; uid: number }
-
+// 没选天气时存 null，列表页就不显示天气图标
 const createEmptyDiary = (): DiaryDate => ({
   id: 0,
   title: '',
-  weather_id: 0,
+  weather_id: null,
   moment: new Date(),
   content: '',
   picture: '',
 })
 
-const fileList = ref<UploadFile[]>([])  
+const diaryForm = ref<DiaryDate>(createEmptyDiary())
+
+const currentWeather = computed(() => weather.find((item) => item.id === diaryForm.value.weather_id))
+
+const fileList = ref<UploadFile[]>([])
 
 // 选择天气
 const selectWeather = (id: number) => {
   diaryForm.value.weather_id = id
 }
 
-// 图片提交
-const handleSuccess=(e:{code:number,data:FileData})=>{
-  if(tackleCode(e.code)){
-    let photo={
-      id:e.data.id,
-      url:e.data.url,
-      name:e.data.url.split('/').pop() || 'image.jpg',
-      status:'success',
-      uid:Date.now()
-    }
-    console.log(photo);
-
-    fileList.value.push(photo)
-  }
-} 
-
-//图片删除
+// 图片删除：刚上传还没保存的图片顺手删掉后端记录
 const {deleteFile}=useFile()
 
-const deletePhoto = (e:any) => {
-    deleteFile(e[0])
-    let dFile=fileList.value[e[0]]
-    // 后端删除文件
-    deleteFile(dFile)
-    // 前端删除文件
-    fileList.value.splice(e[0],1)
+const deletePhoto = (file: UploadFile) => {
+  if (file.id) deleteFile({ id: file.id, url: file.url })
 }
 
-// 新建
+// 发布
 const newDiary = () => {
-  if (fileList.value.length > 0) {
-    diaryForm.value.picture = fileList.value.map((obj: any) => JSON.stringify(obj)).join(" ")
+  if (!diaryForm.value.title?.trim()) {
+    YkMessage({ type: 'warning', message: '请输入标题' })
+    return
   }
-  diaryForm.value.moment = new Date()
-  let data = {
+  if (!diaryForm.value.content?.trim()) {
+    YkMessage({ type: 'warning', message: '请输入内容' })
+    return
+  }
+  const data = {
     token: userStore.token,
-    value: diaryForm.value
+    value: {
+      ...diaryForm.value,
+      // 图片格式与库里的历史格式一致：空格分隔的 JSON 串
+      picture: fileList.value.map((file) => JSON.stringify({ id: file.id, url: file.url })).join(' '),
+      moment: new Date(),
+    },
   }
   createDiaryApi(data).then((res: any) => {
-    if (tackleCode(res.code)) {
-      // 新建的日记传给父亲
-      let data = diaryForm.value
-      data.id = res.id
-      emits("diaryData", data)
+    if (tackleCode(res.code, res.message)) {
+      emits('diaryData', { ...diaryForm.value, id: res.id })
       // 清空内容
       diaryForm.value = createEmptyDiary()
       fileList.value = []
@@ -141,15 +115,8 @@ const newDiary = () => {
 
 // 取消
 const cancel = () => {
-  diaryForm.value={
-    id: 0,
-    title: '',
-    weather_id: 0,
-    moment: new Date(),
-    content: '',
-    picture: '',
-  }
-  fileList.value = [];
+  diaryForm.value = createEmptyDiary()
+  fileList.value = []
 }
 
 </script>
@@ -159,6 +126,7 @@ const cancel = () => {
   background: @bg-color-l;
   border-radius: @radius-m;
   width: 100%;
+  box-sizing: border-box;
 
   &__form{
     padding: @space-xl;
@@ -168,10 +136,13 @@ const cancel = () => {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: @space-m;
   }
 
   &__title{
-    font-size:@size-xl;
+    flex: 1;
+    min-width: 0;
+    font-size: 26px;
     font-weight: bold;
     color:@font-color-l;
     padding-bottom: @space-m;
@@ -182,18 +153,13 @@ const cancel = () => {
 
   /* 确保相对定位，这样 ::before 的绝对定位才有效 */
   &__weather {
-    position: relative; 
+    position: relative;
     cursor: pointer;
     img {
       width: 24px;
       height: 24px;
+      display: block;
     }
-  }
-  
-  /* 设置天气图标显示 */
-  img {
-    width: 24px;
-    height: 24px;
   }
 
   .selected{
@@ -206,7 +172,7 @@ const cancel = () => {
       display:block;
       width: 6px;
       height: 6px;
-      border-radius: 50%; /* 建议改成 50% 变圆点 */
+      border-radius: 50%;
       background: @pcolor;
     }
   }
@@ -239,7 +205,7 @@ const cancel = () => {
     padding:0px;
   }
   .yk-text-area__inner{
-    font-size: @size-m;
+    font-size: 18px;
     line-height: 1.5;
     &::placeholder{
       color:@gray-5;

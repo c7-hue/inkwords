@@ -47,7 +47,7 @@ def test_build_messages_includes_sources_and_citation_rule():
 
 def test_build_messages_without_sources_requires_refusal():
     messages = rag.build_messages("什么是 ref?", [], [])
-    assert "没有找到与问题相关的博客文章" in messages[0]["content"]
+    assert "没有找到与问题相关的笔记资料" in messages[0]["content"]
 
 
 def test_build_messages_keeps_recent_history():

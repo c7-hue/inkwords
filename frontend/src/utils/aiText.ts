@@ -65,6 +65,32 @@ export const parseMetaSuggestion = (text: string): MetaSuggestion | null => {
   }
 }
 
+// 模型偶尔会给整行加序号、Markdown 加粗，或在外面包一层引号：回填表单前去掉
+// （先去加粗再去序号——不然「**1. 标题**」开头的星号会被当成列表符号，序号就留下来了）
+const cleanDecoration = (line: string) =>
+  line
+    .replace(/\*\*|__/g, '')
+    .replace(/^\s*(?:[-*•>]\s*)?(?:\d+[.、)）]\s*)?/, '')
+    .replace(/^[「『“"'‘]+([\s\S]*?)[」』”"'’]+$/u, '$1')
+    .trim()
+
+// 「生成标题」的结果每行一个标题：取第一行能当标题用的
+// （以冒号结尾的是「以下是 5 个标题：」这类引导语，不算标题）
+export const extractTitle = (text: string): string => {
+  const line = text
+    .split(/\r?\n/)
+    .map(cleanDecoration)
+    .map((item) => item.replace(/^标题\s*[:：]\s*/, '').trim())
+    .find((item) => item && !/[:：]$/.test(item))
+  return line || ''
+}
+
+// 「生成摘要」的结果是一段话：并成一行，去掉「摘要：」这类开头
+export const extractSummary = (text: string): string =>
+  cleanDecoration(text.replace(/\s*\n\s*/g, ' ').trim())
+    .replace(/^(?:笔记)?(?:摘要|简介)\s*[:：]\s*/, '')
+    .trim()
+
 export const splitParagraphs = (text: string) =>
   text
     .split(/\n{2,}/)

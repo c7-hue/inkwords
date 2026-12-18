@@ -1,7 +1,7 @@
 <template>
   <yk-table :data="subsetStore.data">
     <yk-table-column property="name" label="分组名称"></yk-table-column>
-    <yk-table-column property="value" label="关联文章数"></yk-table-column>
+    <yk-table-column property="value" label="关联笔记数"></yk-table-column>
     <yk-table-column property="moment" label="创建时间"></yk-table-column>
     <yk-table-column property="manage"label="操作"align="right"></yk-table-column>
     <template #tbody>
@@ -41,12 +41,12 @@ const focusSubset = (id:number|string)=>{
     nowName = result.name
   }
 }
-// 失去焦点
+// 失去焦点：名称改过才提交，提交的是这一行输入框里的新名称
 const blurSubset = (id:number|string)=>{
   let result = subsetStore.data.find((item:{id:number|string})=>item.id === id)
   if(result && result.name !== nowName){
       // 提交后端处理
-      updateSubset(result.id)  
+      updateSubset(result.id, result.name)
   }
 }
 

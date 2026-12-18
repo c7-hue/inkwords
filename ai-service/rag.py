@@ -1,4 +1,4 @@
-"""RAG 核心:分块、向量化、余弦检索、prompt 组装、DeepSeek 调用."""
+"""RAG 核心:分块、向量化、余弦检索、prompt 组装、大模型调用."""
 
 import re
 import time
@@ -8,9 +8,9 @@ import requests
 from config import (
     CHUNK_OVERLAP,
     CHUNK_SIZE,
-    DEEPSEEK_API_KEY,
-    DEEPSEEK_MODEL,
-    DEEPSEEK_URL,
+    LLM_API_KEY,
+    LLM_MODEL,
+    LLM_URL,
     EMBEDDING_API_KEY,
     EMBEDDING_MODEL,
     EMBEDDING_URL,
@@ -108,19 +108,19 @@ def build_messages(question, history, sources):
     if sources:
         # 检索阶段的原始块没有 title,标题由调用方按需补齐,这里做容错
         context_text = "\n\n".join(
-            f"[资料{i + 1}](《{item.get('title', '博客文章')}》相关片段){item['content']}"
+            f"[资料{i + 1}](《{item.get('title', '平台笔记')}》相关片段){item['content']}"
             for i, item in enumerate(sources)
         )
         system = (
-            "你是本博客的AI助手。请优先依据下面的博客文章资料回答用户问题,"
+            "你是本平台的AI助手。请优先依据下面的笔记资料回答用户问题,"
             "引用了哪条资料就在句末标注 [资料n];"
-            "资料没有覆盖的问题,先说明\"博客文章中没有相关内容\",再用你自己的知识简要补充。\n\n"
+            "资料没有覆盖的问题,先说明\"笔记资料中没有相关内容\",再用你自己的知识简要补充。\n\n"
             f"{context_text}"
         )
     else:
         system = (
-            "你是本博客的AI助手。检索后没有找到与问题相关的博客文章,"
-            "回答时请先说明\"博客文章中没有找到相关内容\",再用你自己的知识回答。"
+            "你是本平台的AI助手。检索后没有找到与问题相关的笔记资料,"
+            "回答时请先说明\"笔记中没有找到相关内容\",再用你自己的知识回答。"
         )
 
     messages = [{"role": "system", "content": system}]
@@ -144,14 +144,14 @@ def build_article_text(article):
     return "。".join(part for part in parts if part)
 
 
-def chat_deepseek_stream(messages):
-    """流式调用 DeepSeek,逐段 yield 增量文本."""
-    if not DEEPSEEK_API_KEY:
-        raise RuntimeError("缺少 DEEPSEEK_API_KEY")
+def chat_llm_stream(messages):
+    """流式调用大模型(OpenAI 兼容协议),逐段 yield 增量文本."""
+    if not LLM_API_KEY:
+        raise RuntimeError("缺少 LLM_API_KEY")
     resp = requests.post(
-        DEEPSEEK_URL,
-        headers={"Authorization": f"Bearer {DEEPSEEK_API_KEY}"},
-        json={"model": DEEPSEEK_MODEL, "messages": messages, "stream": True, "temperature": 0.7},
+        LLM_URL,
+        headers={"Authorization": f"Bearer {LLM_API_KEY}"},
+        json={"model": LLM_MODEL, "messages": messages, "stream": True, "temperature": 0.7},
         stream=True,
         timeout=(10, 120),
     )
@@ -175,7 +175,7 @@ def _parse_delta(payload):
     except ValueError:
         return ""
     if data.get("error"):
-        raise RuntimeError(data["error"].get("message", "DeepSeek 调用失败"))
+        raise RuntimeError(data["error"].get("message", "大模型调用失败"))
     return data.get("choices", [{}])[0].get("delta", {}).get("content", "")
 
 

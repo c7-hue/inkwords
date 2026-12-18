@@ -57,7 +57,7 @@
     </section>
 
     <section class="writer-section meta-box" v-if="metaSuggestion">
-      <label>识别到的文章信息</label>
+      <label>识别到的笔记信息</label>
       <div class="meta-row" v-if="metaSuggestion.title">
         <span>标题</span>
         <p>{{ metaSuggestion.title }}</p>
@@ -142,6 +142,8 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { chatWithAI, streamChatWithAI } from '@/api/ai'
 import {
   buildTextDiff,
+  extractSummary,
+  extractTitle,
   parseMetaSuggestion,
   splitParagraphs,
   stripHtml,
@@ -183,6 +185,10 @@ const actions: { type: ActionType; label: string }[] = [
   { type: 'summary', label: '生成摘要' },
   { type: 'tags', label: '推荐标签' },
 ]
+
+// 这里的请求都是「让 AI 写内容」，不是问平台笔记：带上 rag:false 不走检索问答，
+// 否则模型会按问答口径先回一句「笔记中没有找到相关内容」，还会混进别的笔记片段
+const CREATE_OPTIONS = { rag: false }
 
 const topic = ref('')
 const result = ref('')
@@ -235,9 +241,9 @@ const buildPrompt = (type: ActionType) => {
   sourceText.value = type === 'polish' || type === 'expand' ? selectedText.value : ''
   const context = getContext()
   const base = [
-    '你是博客后台里的 AI 写作助手。',
+    '你是平台创作编辑器里的 AI 写作助手。',
     '请使用自然、有生活感但不浮夸的中文表达。',
-    '输出可以直接放进博客编辑器，不要解释你的工作过程。',
+    '输出可以直接放进笔记编辑器，不要解释你的工作过程。',
     `当前标题：${context.title || '暂无'}`,
     `当前简介：${context.summary || '暂无'}`,
     `创作主题：${context.topic || '暂无'}`,
@@ -246,14 +252,14 @@ const buildPrompt = (type: ActionType) => {
   ].join('\n')
 
   const promptMap: Record<ActionType, string> = {
-    title: `${base}\n请生成 5 个适合博客文章的标题，每行一个，标题要具体、有记忆点。`,
-    outline: `${base}\n请生成一份文章大纲，使用二级标题和要点，适合直接扩写成博客正文。`,
-    draft: `${base}\n请生成一篇完整博客正文，包含 3-5 个段落，内容自然具体，不要空泛。`,
+    title: `${base}\n请生成 5 个适合图文笔记的标题，每行一个，标题要具体、有记忆点。`,
+    outline: `${base}\n请生成一份笔记大纲，使用二级标题和要点，适合直接扩写成笔记正文。`,
+    draft: `${base}\n请生成一篇完整笔记正文，包含 3-5 个段落，内容自然具体，不要空泛。`,
     polish: `${base}\n请润色“选中文本”。如果没有选中文本，请根据正文中最核心的一段进行润色。只输出润色后的内容。`,
     expand: `${base}\n请扩写“选中文本”，补充细节、场景和感受。如果没有选中文本，请围绕主题扩写一段。`,
     continue: `${base}\n请根据当前正文自然续写 2-3 段，保持原有语气和主题。`,
-    summary: `${base}\n请生成一段 80 字以内的文章摘要，只输出摘要文本。`,
-    tags: `${base}\n请根据文章内容返回严格 JSON，不要 Markdown，不要解释：{"title":"推荐标题","introduce":"80字以内摘要","categoryName":"生活日常/旅行记录/美食随记/前端开发/AI创作 中最合适的一个","tags":["标签1","标签2","标签3"]}`,
+    summary: `${base}\n请生成一段 80 字以内的笔记摘要，只输出摘要文本。`,
+    tags: `${base}\n请根据笔记内容返回严格 JSON，不要 Markdown，不要解释：{"title":"推荐标题","introduce":"80字以内摘要","categoryName":"生活日常/旅行记录/美食随记/前端开发/AI创作 中最合适的一个","tags":["标签1","标签2","标签3"]}`,
   }
 
   return promptMap[type]
@@ -274,23 +280,19 @@ const runAction = async (type: ActionType) => {
     const prompt = buildPrompt(type)
     await streamChatWithAI(prompt, [], (content) => {
       result.value += content
-    }, controller.signal)
+    }, controller.signal, CREATE_OPTIONS)
 
     if (!result.value) {
-      const data = await chatWithAI(prompt)
+      const data = await chatWithAI(prompt, [], CREATE_OPTIONS)
       result.value = data.response || ''
       selectedParagraphs.value = resultParagraphs.value.map((_, index) => index)
     }
 
     if (type === 'summary') {
-      metaSuggestion.value = {
-        introduce: result.value.replace(/\n/g, ' ').trim(),
-      }
+      const introduce = extractSummary(result.value)
+      metaSuggestion.value = introduce ? { introduce } : null
     } else if (type === 'title') {
-      const title = result.value
-        .split(/\n/)
-        .map((line) => line.replace(/^\d+[.、]\s*/, '').trim())
-        .find(Boolean)
+      const title = extractTitle(result.value)
       metaSuggestion.value = title ? { title } : null
     } else if (type === 'tags') {
       metaSuggestion.value = parseMetaSuggestion(result.value)
@@ -299,7 +301,7 @@ const runAction = async (type: ActionType) => {
   } catch (error) {
     if (controller.signal.aborted) return
     try {
-      const data = await chatWithAI(buildPrompt(type))
+      const data = await chatWithAI(buildPrompt(type), [], CREATE_OPTIONS)
       if (controller.signal.aborted) return
       result.value = data.response || ''
       selectedParagraphs.value = resultParagraphs.value.map((_, index) => index)
@@ -399,18 +401,20 @@ onBeforeUnmount(() => {
 .header-actions {
   display: flex;
   gap: 6px;
+  /* 2026-12-15 字号放大后：按钮区不许被标题挤窄（否则「清空」两字竖排换行） */
+  flex-shrink: 0;
 }
 
 .writer-header h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
   color: #111827;
 }
 
 .writer-header p {
   margin: 4px 0 0;
   color: #6b7280;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -422,7 +426,7 @@ onBeforeUnmount(() => {
 
 .writer-section label,
 .section-title {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   color: #374151;
 }
@@ -485,7 +489,8 @@ button.primary {
   width: auto;
   height: 30px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 .text-btn {
@@ -552,13 +557,13 @@ button.primary {
 
 .review-header h3 {
   color: #111827;
-  font-size: 18px;
+  font-size: 20px;
 }
 
 .review-header p {
   margin-top: 4px;
   color: #64748b;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .review-actions {
@@ -571,7 +576,7 @@ button.primary {
 
 .review-select-title strong {
   color: #374151;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .diff-pane {
@@ -586,7 +591,7 @@ button.primary {
   display: block;
   margin-bottom: 6px;
   color: #475569;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .diff-pane p {
@@ -594,7 +599,7 @@ button.primary {
   margin: 0;
   overflow-y: auto;
   color: #334155;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.7;
   word-break: break-word;
 }
@@ -649,7 +654,7 @@ button.primary {
   border-radius: 6px;
   background: #fff;
   color: #475569;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
   cursor: pointer;
 }
@@ -663,7 +668,7 @@ button.primary {
   margin: 0;
   color: #475569;
   line-height: 1.6;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .selected-box p {
@@ -673,7 +678,7 @@ button.primary {
 
 .loading {
   color: #2b5aed;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 400;
 }
 
@@ -682,7 +687,7 @@ button.primary {
   grid-template-columns: 44px 1fr;
   gap: 8px;
   align-items: start;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .meta-row span {
@@ -700,7 +705,7 @@ button.primary {
   border-radius: 999px;
   background: #e0ecff;
   color: #1d4ed8;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .writer-actions {

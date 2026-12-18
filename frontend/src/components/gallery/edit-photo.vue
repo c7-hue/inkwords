@@ -1,13 +1,21 @@
 <template>
   <div class="edit-photo">
-    <yk-upload :upload-url="uploadUrl" :file-list="fileList" :draggable="true" @handle-success="handleSuccess"></yk-upload>   
+    <UploadBox
+      v-model="fileList"
+      draggable
+      :multiple="true"
+      accept="image/*"
+      list-type="none"
+      @success="syncContent"
+      @remove="removePhoto"
+    />
     <div class="waterfall">
-      <div class="waterfall__item" v-for="item in fileList">  
-        <img :src="baseImgUrl+'/'+ item.url" loading="lazy" decoding="async">   
-        <IconStarFill class="waterfall__item--cover" v-show="item.id ===coverIndex"></IconStarFill>
+      <div class="waterfall__item" v-for="item in fileList" :key="item.uid">
+        <img :src="fileUrl(item.url)" loading="lazy" decoding="async">
+        <IconStarFill class="waterfall__item--cover" v-show="item.id === coverIndex"/>
         <yk-space size="ss">
-          <p class="waterfall__item--tool" v-show="item.id !=coverIndex" @click="changeCover(item)" >设为封面</p>
-          <IconDeleteOutline class="waterfall__item--delete" @click="deletePhoto(item)"></IconDeleteOutline>
+          <p class="waterfall__item--tool" v-show="item.id != coverIndex" @click="changeCover(item)" >设为封面</p>
+          <IconDeleteOutline class="waterfall__item--delete" @click="removePhoto(item)"></IconDeleteOutline>
         </yk-space>
       </div>
     </div>
@@ -15,111 +23,101 @@
 </template>
 
 <script setup lang="ts">
-import { ref,watch} from 'vue' 
-import {baseUrl, baseImgUrl} from '../../utils/env'
-import {useCode} from '../../hooks/code'
-import type {FileData} from '../../utils/interface'
-import {useFile} from '../../hooks/files' 
-
-const {tackleCode}=useCode()
+import { ref, watch } from 'vue'
+import { fileUrl } from '../../utils/env'
+import { useFile } from '../../hooks/files'
+import UploadBox, { type UploadFile } from '../upload/UploadBox.vue'
 
 const props = defineProps(['cover','content'])
 
 const emits = defineEmits(['cover','editors'])
 
-const uploadUrl = `${baseUrl}/upload`
-const fileList = ref<{url:string;id:number;name:string;status:string;uid:number}[]>([])  
+type Photo = UploadFile & { id: number }
 
-// 封面
-const coverIndex=ref<number>(-1)
+const fileList = ref<Photo[]>([])
 
-  // 设为封面
-const changeCover=(e:any)=>{
-    coverIndex.value=e.id
-    emits('cover',e.url)
-  }
+// 封面（记录的是 file 表的 id；历史数据没有 id 时用 -1）
+const coverIndex = ref<number>(-1)
 
-//删除
-const {deleteFile}=useFile()
-
-const deletePhoto = (e: { id: number; url: string }) => {
-    fileList.value = fileList.value.filter((obj: any) => {
-        return obj.id !== e.id
-    })
-    emits('editors',fileList.value.map((obj:any)=>JSON.stringify(obj)).join(' ')) 
-    if (coverIndex.value == e.id && fileList.value.length > 0) {
-        coverIndex.value = fileList.value[0]?.id ?? -1
-        emits("cover", fileList.value[0]?.url ?? '')
-    } else if (coverIndex.value == e.id && fileList.value.length <= 0) {
-        coverIndex.value = -1
-        emits("cover", '')
-    }
-    deleteFile(e)
+// 设为封面
+const changeCover = (e: Photo) => {
+  coverIndex.value = e.id
+  emits('cover', e.url)
 }
 
-// 图片提交
-const handleSuccess=(e:{code:number,data:FileData})=>{
-  if(tackleCode(e.code)){
-    let photo={
-      id:e.data.id,
-      url:e.data.url,
-      name:e.data.url.split('/').pop() || 'image.jpg',
-      status:'success',
-      uid:Date.now()
-    }
-    console.log(photo);
+// 删除
+const { deleteFile } = useFile()
 
-    fileList.value.push(photo)
-    emits('editors',fileList.value.map((obj:any)=>JSON.stringify({id:obj.id,url:obj.url})).join(' '))
-    if(coverIndex.value == -1){
-      coverIndex.value=photo.id
-      emits('cover',photo.url)
-    }
+const removePhoto = (e: Photo) => {
+  fileList.value = fileList.value.filter((obj) => obj.uid !== e.uid)
+  // 刚上传还没保存的图片顺手删掉后端记录；历史数据没有 file id 就只动前端
+  if (e.id) deleteFile({ id: e.id, url: e.url })
+  if (coverIndex.value === e.id) {
+    const next = fileList.value[0]
+    coverIndex.value = next ? next.id : -1
+    emits('cover', next ? next.url : '')
   }
-} 
+  syncContent()
+}
+
+// 内容格式：JSON 串用空格拼接（与库里的历史格式保持一致）
+const syncContent = () => {
+  emits('editors', fileList.value.map((obj) => JSON.stringify({ id: obj.id, url: obj.url })).join(' '))
+}
 
 watch(
   () => props.content,
   (e) => {
     if (!e) {
       fileList.value = []
+      coverIndex.value = -1
       return
     }
-    let cont = e.split(" ")
-    fileList.value = cont.map((obj: string) => {
-      const parsed = JSON.parse(obj)
-      return {
-        id: parsed.id,
-        url: parsed.url,
-        name: parsed.url.split('/').pop() || 'image.jpg',
-        status: 'success',
-        uid: parsed.id || Date.now()
+    const list: Photo[] = []
+    for (const piece of e.split(' ')) {
+      if (!piece.trim()) continue
+      try {
+        const parsed = JSON.parse(piece)
+        if (!parsed?.url) continue
+        list.push({
+          id: Number(parsed.id) || 0,
+          url: String(parsed.url),
+          name: String(parsed.url).split('/').pop() || 'image.jpg',
+          status: 'success',
+          uid: parsed.id || list.length + 1,
+        })
+      } catch (error) {
+        // 内容里有脏数据就跳过这一张，不让整个编辑页白屏
       }
-    })
+    }
+    fileList.value = list
+    coverIndex.value = -1
     if (props.cover) {
-      for (let i = 0; i < fileList.value.length; i++) {
-        const file = fileList.value[i]
-        if (file && props.cover === file.url) {
-          coverIndex.value = file.id
-        }
-      }
+      const current = list.find((file) => file.url === props.cover)
+      if (current) coverIndex.value = current.id
     }
   },
   { immediate: true }
 )
 
+// 新上传的图片自动成为第一张封面
+watch(fileList, (list) => {
+  const first = list[0]
+  if (coverIndex.value === -1 && first) {
+    coverIndex.value = first.id
+    emits('cover', first.url)
+  }
+})
 </script>
 
 <style lang="less" scoped>
-::v-deep .yk-upload-file {
-  display: none !important;
-}
 .edit-photo {
   background: @bg-color-l;
   border-radius: @radius-m;
   padding:@space-xl;
   width: 100%;
-  min-height: 660px;  
+  min-height: 660px;
+  box-sizing: border-box;
 }
 .waterfall{
   width: 100%;
@@ -128,13 +126,16 @@ watch(
   padding-top:32px;
 
   &__item{
+    position: relative;
     margin-bottom: @space-xl;
     border-radius: @radius-m;
     overflow: hidden;
     line-height: 0%;
+    break-inside: avoid;
 
     img{
       width: 100%;
+      display: block;
     }
 
     .yk-space{
@@ -149,7 +150,7 @@ watch(
       left: @space-l;
       width: 24px;
       height: 24px;
-      color:@wcolor;
+      color: @pcolor;
     }
 
     &--tool{
@@ -172,8 +173,9 @@ watch(
       height: 32px;
       border-radius: @radius-m;
       padding:9px;// 内边距
+      box-sizing: border-box;
       background: rgba(255,255,255,0.56);
-      color: @gray;
+      color: @font-color-s;
       cursor: pointer;
       transition: all @animatb;
       opacity: 0;// 初始透明度为0 隐藏起来

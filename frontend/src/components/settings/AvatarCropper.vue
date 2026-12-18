@@ -238,7 +238,7 @@ const confirm = () => {
       uploading.value = true
       uploadFileApi(formData).then((res: any) => {
         uploading.value = false
-        if (tackleCode(res.code)) {
+        if (tackleCode(res.code, res.message)) {
           visible.value = false
           emit('cropped', res.data.url)
         }
@@ -276,7 +276,7 @@ defineExpose({ open })
   }
 
   &__op-icon {
-    font-size: 18px;
+    font-size: 20px;
     cursor: pointer;
     color: @font-color-m;
 

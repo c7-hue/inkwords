@@ -38,3 +38,59 @@ jobs:
       - run: node --check blog.js
       - run: node --check routers/index.js
       - run: node --check controller/ai.js
+
+  # 后端接口/安全/边界/状态机/幂等：真 MySQL 服务容器 + 启动真后端 + node:test
+  backend-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15   # 正常 5 分钟内；超时自动失败,不再干等
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: 123456
+          MYSQL_DATABASE: aicreator
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p123456"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: 123456
+      DB_NAME: aicreator
+      JWT_SECRET: ci-test-secret-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      # 启动后端（自动建表），健康检查通过后再跑测试
+      - run: |
+          node blog.js &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3001/ && break || sleep 2; done
+        working-directory: backend
+      # article_embedding 在生产由 ai-service 启动时创建;CI 没有 ai-service,
+      # 按 ai-service/db.py 里同一结构补齐,否则后端测试的 RAG 关联 hook 会失败
+      - run: |
+          mysql -h 127.0.0.1 -uroot -p123456 aicreator -e "create table if not exists article_embedding(id int not null auto_increment, article_id int not null comment '所属文章', chunk_index int not null comment '第几块', content text not null comment '分块原文', embedding json not null comment '向量化结果', moment varchar(100) not null comment '时间', primary key(id), key idx_article (article_id)) default charset utf8mb4;"
+      - run: npm test
+        working-directory: backend
+
+  # AI 服务纯函数单测（不连库不联网）
+  ai-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+        working-directory: ai-service
+      - run: python -m pytest test_rag.py -v
+        working-directory: ai-service

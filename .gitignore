@@ -4,6 +4,17 @@
 **/dist/
 **/coverage/
 *.log
+# e2e 测试的报告和运行产物
+playwright-report/
+test-results/
 **/venv/
 **/__pycache__/
 .pytest_cache/
+
+# 运行时上传文件与生成附件：通过独立迁移包部署，不进入公开仓库或后端镜像
+backend/data/
+# 个人原始图片素材，不属于网站源码
+图片/
+# 测试与性能运行的原始记录（策划后的文档报告仍可提交）
+tests/perf/results/
+tests/ai-live/record-*.md

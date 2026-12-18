@@ -3,7 +3,7 @@
     <button
       class="ai-float-btn"
       :class="{ active: isChatOpen }"
-      title="AI 助手"
+      title="AI 搜索"
       @click="toggleChat"
     >
       AI
@@ -17,8 +17,8 @@
     >
       <header class="chat-header" @mousedown="startDrag">
         <div>
-          <h3>AI 助手</h3>
-          <p>支持上下文、停止生成、重试和复制</p>
+          <h3>AI 搜索</h3>
+          <p>基于站内笔记内容的检索问答 · 引用标注来源</p>
         </div>
         <div class="header-actions">
           <button title="清空会话" @click.stop="clearChat">清空</button>
@@ -46,7 +46,7 @@
       <footer class="chat-input">
         <textarea
           v-model="inputMessage"
-          placeholder="输入问题，Enter 发送，Shift + Enter 换行"
+          placeholder="问问站内内容，Enter 发送，Shift + Enter 换行"
           rows="2"
           @keydown.enter.exact.prevent="sendMessage()"
         />
@@ -286,13 +286,13 @@ onUnmounted(() => {
 
 .chat-header h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   color: #111827;
 }
 
 .chat-header p {
   margin: 3px 0 0;
-  font-size: 12px;
+  font-size: 14px;
   color: #6b7280;
 }
 
@@ -307,7 +307,7 @@ onUnmounted(() => {
   border-radius: 6px;
   background: #eef2f7;
   color: #374151;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .header-actions button {
@@ -342,7 +342,7 @@ onUnmounted(() => {
   line-height: 1.6;
   padding: 10px 12px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .user .message-content {
@@ -361,7 +361,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 14px;
   color: #6b7280;
 }
 
@@ -383,7 +383,7 @@ onUnmounted(() => {
   border-radius: 8px;
   padding: 9px 10px;
   outline: none;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
 }
 

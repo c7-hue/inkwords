@@ -59,7 +59,7 @@ const props=defineProps({
 })
 
 
-onMounted(()=>{//当组件第一次显示到页面上时，自动执行 rawSubset()。  页面一打开，就加载假数据   onMounted 是 Vue 的生命周期钩子，表示“组件挂载完成”。
+onMounted(()=>{// 组件挂载时从后端拉取分组及数量（全部 / 状态 / 未分组 / 各分组）
   rawSubset(props.classify)
   if(props.classify == 0){
     getState()

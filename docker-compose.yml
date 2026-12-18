@@ -1,4 +1,4 @@
-# AI-BlogHub 一键部署:前端 Nginx + 后端 Node + MySQL
+# 墨语一键部署:前端 Nginx + 后端 Node + MySQL
 # 用法:先在同目录创建 .env(照抄 .env.example 改密码),然后:
 #   docker compose up -d --build
 
@@ -25,7 +25,7 @@ services:
       DB_HOST: db          # compose 的服务名,容器之间直接用名字互访
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      DB_NAME: xxblog
+      DB_NAME: aicreator
       AI_SERVICE_URL: http://ai-service:3002
     depends_on:
       - db
@@ -42,7 +42,7 @@ services:
       DB_HOST: db
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      DB_NAME: xxblog
+      DB_NAME: aicreator
     depends_on:
       - db
     restart: unless-stopped
@@ -53,7 +53,7 @@ services:
     environment:
       TZ: Asia/Shanghai
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: xxblog     # 库会自动建好;表由后端启动时自动创建
+      MYSQL_DATABASE: aicreator     # 库会自动建好;表由后端启动时自动创建
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
