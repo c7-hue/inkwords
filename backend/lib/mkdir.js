@@ -14,9 +14,13 @@ exports.deleteFile = function (url) {
   for (const name of names) {
     if (typeof name !== 'string' || !name) continue
     const target = path.join(FILES_DIR, path.basename(name))
-    fs.unlink(target, (err) => {
-      if (err && err.code !== 'ENOENT') console.error('删除文件失败:', target, err.message)
-    })
+    // 同步删除:接口返回时必须已删完。异步 unlink 会引入竞态——
+    // 调用方(含用户刷新/测试断言)在响应后立刻检查,文件可能还在
+    try {
+      fs.unlinkSync(target)
+    } catch (err) {
+      if (err.code !== 'ENOENT') console.error('删除文件失败:', target, err.message)
+    }
   }
 }
 
