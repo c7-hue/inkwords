@@ -1,8 +1,34 @@
 body{
   background-color: @bg-color-m;
 }
-#app{
-  padding-top: 64px;
+
+/* 2026-12-15 张总验收（第十一轮①）：弹窗打开时 yk-modal 锁 body 滚动，
+   经典滚动条浏览器里滚动条瞬间消失、页面可用宽度 +15px（"后面的页面拉伸变宽"）。
+   给 html 常驻滚动条槽位：有没有滚动条、锁不锁滚动，页面宽度都不再变 */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* ==================== 2026-12-15 第十一轮②：全局微特效 ====================
+   张总要"多一点炫酷特效、优化使用感"：页面挂载时淡入；
+   尊重系统"减弱动态效果"设置（无障碍）。
+   注意：这里只能纯透明度淡入，不能加 translateY 位移——
+   Chrome 的 scrollHeight 会把 transform 造成的视觉溢出算进去，
+   页面播放上移动画时底部临时多出十几 px，e2e 的"页脚贴底"断言会被炸掉 */
+@keyframes moyu-page-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.app__main > * {
+  animation: moyu-page-in 0.28s ease backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 strong,
@@ -22,7 +48,7 @@ strong span {
     padding-bottom: @space-l;
 
     &-name{
-      .font-l();
+      font-size: 20px; line-height: 1.4;;
       font-weight: 600;
       color: @font-color-l;
     }
@@ -32,4 +58,25 @@ strong span {
 .highlight{
   color: @ecolor;
 }
+
+/* ==================== 2026-12-15 张总验收：全站字体放大一档 ====================
+   项目自己的样式已批量 +2px（fontsize_plus2.cjs）；
+   这里是 yike 组件库与 wangEditor 内部字号的穿透覆盖（最老实的直写数值，不用 zoom/rem 缩放） */
+
+/* yike 基础件：按钮/输入框/下拉/标签/文本/弹窗/提示 */
+.yk-button { font-size: 16px; }
+.yk-input, .yk-input__inner, .yk-text-area__inner, .yk-text-area { font-size: 16px; }
+.yk-dropdown__title, .yk-dropdown-item { font-size: 16px; }
+.yk-tag { font-size: 14px; }
+.yk-text { font-size: 16px; }
+.yk-modal__title { font-size: 18px; }
+.yk-message, .yk-notification { font-size: 16px; }
+.yk-empty__description { font-size: 16px; }
+.yk-pagination__item, .yk-select, .yk-radio, .yk-checkbox { font-size: 16px; }
+
+/* wangEditor：工具栏文字 + 正文区 + 占位提示 */
+.w-e-toolbar .w-e-bar-item button,
+.w-e-toolbar .w-e-select-list { font-size: 15px; }
+.w-e-text-container { font-size: 18px; }
+.w-e-text-placeholder { font-size: 18px; }
 

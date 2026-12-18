@@ -17,12 +17,15 @@ import '@wangeditor/editor/dist/css/style.css' // 引入 css
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 // @ts-ignore 无法找到声明文件，暂时忽略类型检查
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
+import { YkMessage } from '@yike-design/ui'
 import './style.less'
 import type { IToolbarConfig ,IEditorConfig} from '@wangeditor/editor'
 import {colors} from './colors'
 import {uploadFileApi} from '../../api/index'
-import {baseImgUrl} from '../../utils/env'
+import {fileUrl} from '../../utils/env'
+import { useCode } from '../../hooks/code'
 
+const { tackleCode } = useCode()
 
 
 const emits=defineEmits(['editors'])
@@ -110,15 +113,26 @@ const editorConfig: Partial<IEditorConfig> = {
       colors,
     },
     uploadImage:{
+      // 2026-12-15 张总验收：正文粘贴/拖入图片统一走 /upload 接口（customUpload 自动接管粘贴），
+      // 不内联 base64；超过 10M 前端直接拦住并提示，失败弹错误消息（原来只 console 用户看不见）
+      maxFileSize: 10 * 1024 * 1024,
       async customUpload(file:File,insertFn:InsertFnType){
         const formData = new FormData()
         formData.append('file', file)
         uploadFileApi(formData).then((res:any)=>{
-          let url = baseImgUrl+'/'+res.data.url
-          insertFn(url,res.data.url,url)
+          if(!tackleCode(res.code, res.message)) return
+          const url = fileUrl(res.data.url)
+          insertFn(url,res.data.file_name || res.data.url,url)
         }).catch((error:any)=>{
           console.error('上传失败:', error)
+          YkMessage({ type:'error', message: error?.message || '图片上传失败，请重试' })
         })
+      },
+      onFailed(_file:File, err:any){
+        YkMessage({ type:'error', message: err?.message || '图片上传失败' })
+      },
+      onError(_file:File, err:any){
+        YkMessage({ type:'error', message: err?.message || '图片过大或格式不支持' })
       }
       // server:'http://localhost:3001/upload',
     }
@@ -228,7 +242,7 @@ defineExpose({
 <style lang="less" scoped>
 .toolbar{
   border-radius: @radius-s;
-  width: 1200px;
+  width: 100%;
   background: @bg-color-l;
 }
 
@@ -245,12 +259,12 @@ defineExpose({
 
 .editor-main{
   padding-top: @space-xl;
-  padding-left: 190px;
-  padding-right: 190px;
+  padding-left: @space-xl;
+  padding-right: @space-xl;
   margin-top: @space-s;
   border-radius: @radius-m;
   background: @bg-color-l;
-  width: 1200px;
+  width: 100%;
   display: flex;
   flex-direction: column;
   // align-items: center;// 居中对齐，使内容居中显示

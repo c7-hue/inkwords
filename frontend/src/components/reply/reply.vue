@@ -1,12 +1,14 @@
 <template>
   <yk-space class="reply">
     <yk-badge is-dot :hidden="content?.isread === 1">
-    <yk-avatar img-url="image.png" v-if="isComment" @click="changeIsread(props.content!.id)"></yk-avatar>
+    <!-- 有头像显示头像（评论接口已 join users.avatar），没有才显示名字首字 -->
+    <yk-avatar v-if="isComment && content?.avatar" :img-url="avatarUrl" @click="changeIsread(props.content!.id)"></yk-avatar>
+    <yk-avatar v-else-if="isComment" @click="changeIsread(props.content!.id)">{{ avatarText }}</yk-avatar>
     </yk-badge>
     <yk-space dir="vertical" size="s" class="reply__main">
       <div class="reply__name">
         <yk-text strong>{{ content?.user?.name || content?.user_name}}</yk-text>
-        <yk-text style="font-size:12px;" type="third">{{ momentl(content?.moment) }}</yk-text>
+        <yk-text style="font-size: 14px;" type="third">{{ momentl(content?.moment) }}</yk-text>
       </div>
       <yk-text type="secondary">{{ content?.content }}</yk-text>
       <yk-space size="s" align="center" v-if="isComment">
@@ -14,7 +16,7 @@
           {{ content?.article?.title }}
         </yk-tag>
         <yk-tag v-else>
-          文章已被删除
+          笔记已被删除
         </yk-tag>
         <yk-text type="danger" v-show="content?.complaint !== 0">举报 {{ content?.complaint }}</yk-text>
       </yk-space>
@@ -25,7 +27,9 @@
 </template>
 
 <script setup lang="ts">
+import {computed} from 'vue'
 import {momentl} from '../../utils/moment'
+import {fileUrl} from '../../utils/env'
 
 const props = defineProps({
   content: {
@@ -49,7 +53,11 @@ const props = defineProps({
 
 
 
-const emits = defineEmits(['delete','isread'])  
+const emits = defineEmits(['delete','isread'])
+// 头像文字：评论者昵称的首字
+const avatarText = computed(() => String(props.content?.user?.name || props.content?.user_name || '友').slice(0, 1))
+// 头像图片地址（裸文件名拼 baseImgUrl）
+const avatarUrl = computed(() => fileUrl(props.content?.avatar || ''))
 //删除
 const deleteReply = (e: number) => {
   emits('delete', e)

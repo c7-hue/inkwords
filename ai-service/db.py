@@ -37,11 +37,12 @@ def ensure_table():
 
 
 def fetch_article(article_id):
-    # 只索引已发布的文章(classify=0 是文章,1 是图库图片)
+    # 只索引已发布、已过审的公开文章(classify=0 是文章,1 是图库图片)
     with get_conn() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                "select id, title, introduce, content, state, classify from article where id=%s",
+                "select id, title, introduce, content, state, classify, visibility, audit_status"
+                " from article where id=%s",
                 (article_id,),
             )
             return cursor.fetchone()

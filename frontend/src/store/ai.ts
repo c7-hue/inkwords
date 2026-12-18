@@ -14,7 +14,7 @@ export interface AIMessage {
 const welcomeMessage = (): AIMessage => ({
   id: `ai-welcome-${Date.now()}`,
   role: 'assistant',
-  content: '你好，我是你的博客 AI 助手。可以帮你写文章、润色内容、推荐标签，也可以解释代码。',
+  content: '你好，我是本平台的 AI 创作助手。可以帮你写笔记、润色内容、推荐标签，也能基于站内笔记内容回答问题。',
   status: 'done',
   createdAt: Date.now(),
 })

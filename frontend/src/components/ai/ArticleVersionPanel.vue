@@ -11,7 +11,7 @@
     <section class="version-list" v-if="versions.length">
       <article v-for="item in versions" :key="item.id" class="version-item">
         <div class="version-info">
-          <strong>{{ item.title || '未命名文章' }}</strong>
+          <strong>{{ item.title || '未命名笔记' }}</strong>
           <span>{{ formatTime(item.createdAt) }} · {{ item.source === 'auto' ? '自动保存' : '手动快照' }}</span>
         </div>
         <div class="version-actions">
@@ -158,14 +158,14 @@ defineExpose({
 
 .version-header h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: 19px;
   color: #111827;
 }
 
 .version-header p {
   margin: 4px 0 0;
   color: #6b7280;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 button {
@@ -218,12 +218,12 @@ button.primary {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #111827;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .version-info span {
   color: #64748b;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .version-actions {
@@ -240,6 +240,6 @@ button.primary {
   border-radius: 8px;
   color: #94a3b8;
   background: #f8fafc;
-  font-size: 13px;
+  font-size: 15px;
 }
 </style>

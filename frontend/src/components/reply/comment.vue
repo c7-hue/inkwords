@@ -4,13 +4,15 @@
       <p class="data-card__title-name">评论 {{ count }}</p>
     </div>
     <yk-scrollbar ref="scrollbar" :height="height" class="comment__scrollbar">
-      <yk-space dir="vertical">
-        <reply v-for="item in comments" :key="item.id" :content="item" @delete="deleteComment" isComment @isread="changeIsread" />  
-
+      <yk-space dir="vertical" v-if="comments.length > 0">
+        <reply v-for="item in comments" :key="item.id" :content="item" @delete="deleteComment" isComment @isread="changeIsread" />
       </yk-space>
+      <div v-else class="comment__empty">
+        <yk-empty description="还没有评论" type="secondary"></yk-empty>
+      </div>
     </yk-scrollbar>
-    <div class="comment__pagintion">
-      <yk-pagination :total="count" size="m" @change="changePage" :page-size="props.pageSize" :current-page="request.nowPage"></yk-pagination>  
+    <div class="comment__pagintion" v-show="count > props.pageSize">
+      <yk-pagination :total="count" size="m" @change="changePage" :page-size="props.pageSize" :current-page="request.nowPage"></yk-pagination>
     </div>
   </div>
 </template>
@@ -18,7 +20,6 @@
 <script lang="ts" setup>
 import { onMounted, ref ,getCurrentInstance } from 'vue'
 import Reply from './reply.vue'
-// import { comment } from '../../mock/data'
 import type { CommentProps } from './reply'
 import { commentApi,commentIsreadApi,deleteCommentApi } from '../../api/index'
 import { useUserStore } from '../../store/user'
@@ -35,7 +36,7 @@ const props = withDefaults(defineProps<CommentProps>(),{
   height:"650px",
 })
 //总数
-const count = ref<number>(123)
+const count = ref<number>(0)
 // 数据内容
 interface CommentItem {
   id: number;
@@ -62,7 +63,7 @@ const request:Request={
 const drawCommentData = (e:boolean) => {
   request.count=e;
   commentApi(request).then((res:any)=>{
-    if(tackleCode(res.code)){
+    if(tackleCode(res.code, res.message)){
       if(res.data.count != -1){
         // 使用后端返回的实际评论总数
         count.value=res.data.count;
@@ -83,14 +84,14 @@ const changePage=(e:number)=>{
   drawCommentData(false);
 }
 
-// 已读
+// 已读（局部变量叫 payload，避免遮蔽外层的分页 request）
 const changeIsread = (e:number)=>{
-  let   request = {
+  const payload = {
     token :userStore.token,
     id:e,
   }
-  commentIsreadApi(request).then((res:any)=>{
-    if(tackleCode(res.code)){
+  commentIsreadApi(payload).then((res:any)=>{
+    if(tackleCode(res.code, res.message)){
       // 处理前端的已读
       for(let i = 0;i<comments.value.length;i++){
         const item = comments.value[i];
@@ -107,18 +108,23 @@ const changeIsread = (e:number)=>{
 
 // 删除评论
 const deleteComment = (e: number) => {
-  let request = {
+  const payload = {
     token :userStore.token,
     id:e,
   }
-  deleteCommentApi(request).then((res:any)=>{
-    if(tackleCode(res.code)){
+  deleteCommentApi(payload).then((res:any)=>{
+    if(tackleCode(res.code, res.message)){
       comments.value = comments.value.filter((obj:any)=>{
         return obj.id!==e
       })
       // 删除成功后，减少评论总数
       if(count.value > 0) {
         count.value--;
+      }
+      // 当前页删空了就退回上一页重新拉取
+      if(comments.value.length === 0 && request.nowPage > 1){
+        request.nowPage -= 1;
+        drawCommentData(true);
       }
       proxy.$message({type:'primary','message':'删除成功'});
     }
@@ -145,6 +151,13 @@ onMounted(()=>{
       box-sizing: border-box;
       padding: 12px 24px 0;
     }
+  }
+
+  &__empty{
+    height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   &__pagintion{

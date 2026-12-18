@@ -1,15 +1,15 @@
 <template>
-  <yk-space class="gather">
+  <div class="gather">
     <div v-for="(item,index) in gathers":key="index" class="gather__list" :style="{'background': 'linear-gradient('+ item.bgColor+')'}">
-      <yk-space dir="vertical" size="s">
+      <div class="gather__text">
       <yk-text type="secondary">{{item.name}}</yk-text>
       <yk-title :level="2" style="margin:0">{{item.total}}</yk-title>
-      </yk-space>
+      </div>
       <yk-button v-if="index>0" size="xl" type="secondary" shape="square" @click="editPage(item.path)">
         <IconPlusOutline/>
       </yk-button>
     </div>
-  </yk-space>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -35,7 +35,7 @@ const drawGatherData=()=>{
       token:userStore.token,
     }
     overviewApi(request).then((res:any)=>{
-      if(tackleCode(res.code)){
+      if(tackleCode(res.code, res.message)){
         // 返回的数据
         let data=res.data;
         // 确保数据存在，否则使用默认值
@@ -69,19 +69,27 @@ onMounted(()=>{
 <style lang="less" scoped>
 .gather{
   width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: @space-l;
   &__list{
-    width:25%;
     background: #eee;
     display:flex;
     justify-content: space-between;
     padding: @space-xl;
     border-radius: @radius-m;
     align-items: center;
+    box-sizing: border-box;
     &:first-child{
       .yk-title,.yk-text{
         color: @white;
       }
     }
+  }
+  &__text{
+    display: flex;
+    flex-direction: column;
+    gap: @space-s;
   }
 }
 </style>

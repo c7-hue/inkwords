@@ -1,0 +1,15 @@
+{
+  "name": "moyu",
+  "version": "1.0.0",
+  "private": true,
+  "description": "墨语 · 基于 Vue3 与大语言模型的图文内容创作与分享平台",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.0",
+    "autocannon": "^9.0.0"
+  }
+}

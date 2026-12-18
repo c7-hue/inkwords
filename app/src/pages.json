@@ -1,0 +1,38 @@
+{
+  "pages": [
+    { "path": "pages/feed/feed", "style": { "navigationBarTitleText": "墨语", "enablePullDownRefresh": true } },
+    { "path": "pages/creator/creator", "style": { "navigationBarTitleText": "创作中心" } },
+    { "path": "pages/msg/msg", "style": { "navigationBarTitleText": "消息" } },
+    { "path": "pages/profile/profile", "style": { "navigationBarTitleText": "个人主页" } },
+    { "path": "pages/login/login", "style": { "navigationBarTitleText": "登录" } },
+    { "path": "pages/detail/detail", "style": { "navigationBarTitleText": "笔记详情" } },
+    { "path": "pages/publish/publish", "style": { "navigationBarTitleText": "发布笔记" } },
+    { "path": "pages/other/other", "style": { "navigationBarTitleText": "个人主页" } },
+    { "path": "pages/dm/dm", "style": { "navigationBarTitleText": "私信" } },
+    { "path": "pages/notes/notes", "style": { "navigationBarTitleText": "我的笔记" } },
+    { "path": "pages/edit-profile/edit-profile", "style": { "navigationBarTitleText": "账号设置" } },
+    { "path": "pages/archive/archive", "style": { "navigationBarTitleText": "数据档案" } },
+    { "path": "pages/album/album", "style": { "navigationBarTitleText": "合集管理" } },
+    { "path": "pages/files/files", "style": { "navigationBarTitleText": "图片管理" } },
+    { "path": "pages/follows/follows", "style": { "navigationBarTitleText": "关注" } },
+    { "path": "pages/ai/ai", "style": { "navigationBarTitleText": "AI 助手" } }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "墨语",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#F5F7FA"
+  },
+  "tabBar": {
+    "color": "#8A8F99",
+    "selectedColor": "#2B5AED",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/feed/feed", "text": "推荐" },
+      { "pagePath": "pages/creator/creator", "text": "创作中心" },
+      { "pagePath": "pages/msg/msg", "text": "消息" },
+      { "pagePath": "pages/profile/profile", "text": "个人主页" }
+    ]
+  }
+}

@@ -1,8 +1,9 @@
 <template>
-  <yk-space dir="vertical" size="xl" style="width:100%;">
+  <div class="datas">
     <div class="data-card card">
       <div class="data-card__title">
         <p class="data-card__title-name">访问量</p>
+        <yk-text type="secondary">{{ summary.visit_total ?? 0 }} 次访问 · 今日 {{ summary.visit_today ?? 0 }} · 独立用户 {{ summary.visit_users ?? 0 }}</yk-text>
         <div class="radio-group">
           <label class="radio-button" :class="{ active: visitRadio === 'week' }">
             <input type="radio" v-model="visitRadio" value="week" name="visitGroup">
@@ -14,82 +15,64 @@
           </label>
         </div>
       </div>
-      <LineChart  chart-height="208px" :data="visitData"/>
+      <LineChart v-if="visitList.length" chart-height="208px" :data="visitList"/>
+      <div v-else class="data-card__empty">还没有访问记录，浏览平台页面后这里会出现真实曲线</div>
     </div>
     <div class="data-card">
        <div class="data-card__title">
-        <p class="data-card__title-name">数据监测</p>
-        <div class="radio-group">
-          <label class="radio-button" :class="{ active: checkRadio === 'checkWeek' }">
-            <input type="radio" v-model="checkRadio" value="checkWeek" name="checkGroup">
-            <span>近一周</span>
-          </label>
-          <label class="radio-button" :class="{ active: checkRadio === 'checkMonth' }">
-            <input type="radio" v-model="checkRadio" value="checkMonth" name="checkGroup">
-            <span>近一月</span>
-          </label>
-        </div>
+        <p class="data-card__title-name">页面访问分布</p>
+        <yk-text type="secondary">各页面访问次数占比（Top 10）</yk-text>
       </div>
       <div style="display: flex;">
-      <PieChart title="设备总数" :data="survey.data.device" chart-height="208px"/>
-      <PieChart title="访问总数" :data="survey.data.website" chart-height="208px"/>
+        <PieChart v-if="topPositions.length" title="页面访问" :data="topPositions" chart-height="208px"/>
+        <div v-else class="data-card__empty">暂无访问分布数据</div>
       </div>
     </div>
-  </yk-space>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { ref ,onMounted,watch} from 'vue'
 
 import {LineChart,PieChart} from '../echarts/index'
-import { surveyData, visitData as dashboardVisitData } from '../../data/dashboard'
+import { visitStatsApi } from '../../api/community'
 
-// 访问量
-const visitData = ref(dashboardVisitData)
+// 访问量（真实埋点数据）
+const visitList = ref<any[]>([])
+const summary = ref<any>({})
+const topPositions = ref<any[]>([])
 
-// 数据监测
-const chartData = ref(surveyData.device)
-const survey = { data: surveyData }
-
-const getVisit=(e:string)=>{
-  let data=dashboardVisitData;
-  if(e==="week"){
-    data=data.slice(0,7);
-  } else if(e==="month") {
-    // 假设一个月是30天
-    data=data.slice(0,30);
-  }
-  visitData.value=data;
-
+const getVisit = (days: number) => {
+  visitStatsApi({ days }).then((res: any) => {
+    if (res && res.code === 200) {
+      visitList.value = res.data.list || []
+      summary.value = res.data.summary || {}
+      // 后端返回 {position, count}，饼图要 {name, value}
+      topPositions.value = (res.data.top || []).map((t: any) => ({ name: t.position, value: t.count }))
+    }
+  }).catch(() => {})
 }
 
-const getChartData=(e:string)=>{
-  if(e==="checkWeek"){
-    chartData.value = surveyData.device;
-  } else if(e==="checkMonth") {
-    chartData.value = surveyData.website;
-  }
-}
 const visitRadio = ref('week')
-const checkRadio = ref('checkWeek')
 
 // 监听 visitRadio 的变化
 watch(visitRadio, (newValue) => {
-  getVisit(newValue);
-});
-
-// 监听 checkRadio 的变化
-watch(checkRadio, (newValue) => {
-  getChartData(newValue);
+  getVisit(newValue === 'week' ? 7 : 30);
 });
 
 onMounted(()=>{
-  getVisit(visitRadio.value);
-  getChartData(checkRadio.value);
+  getVisit(visitRadio.value === 'week' ? 7 : 30)
 })
 </script>
 
 <style lang="less" scoped>
+.datas {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: @space-xl;
+}
+
 .radio-group {
   display: inline-flex;
   border-radius: 4px;
@@ -101,26 +84,35 @@ onMounted(()=>{
   position: relative;
   cursor: pointer;
   padding: 8px 16px;
-  font-size: 14px;
+  font-size: 16px;
   background-color: #fff;
   border-right: 1px solid #d9d9d9;
   transition: all 0.3s;
   margin: 0;
-  
+
   &:last-child {
     border-right: none;
   }
-  
+
   &.active {
     background-color: #1890ff;
     color: #fff;
   }
-  
+
   input[type="radio"] {
     position: absolute;
     opacity: 0;
     width: 0;
     height: 0;
   }
+}
+
+.data-card__empty {
+  height: 208px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  color: @font-color-ss;
 }
 </style>

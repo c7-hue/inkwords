@@ -45,19 +45,20 @@ jobs:
           name: frontend-dist
           path: dist
 
-      # 服务器同步最新代码,并用新代码重建 backend 镜像
-      # 注意:只 docker build(构建镜像),绝不 docker compose up 仓库根 compose
-      # —— 生产现役是 fastpath 四容器(fastpath/blog-deploy-kit/docker-compose.server.yml)
-      - name: 服务器同步代码并重建 backend 镜像
+      # 服务器同步最新代码,先构建 backend 与 AI 镜像;任何失败立即停止,不切生产容器
+      # 注意:绝不 docker compose up 仓库根 compose,也不重建共享 MySQL
+      - name: 服务器同步代码并构建后端与 AI 镜像
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            set -e
             cd /www/AI-BlogHub
-            git pull
+            git pull --ff-only
             docker build -t ai-bloghub-backend:latest ./backend
+            docker compose -f fastpath/blog-deploy-kit/docker-compose.server.yml build ai-service
 
       # 上传前端静态文件到 fastpath 的组装目录(rm 清掉旧 hash 文件再传)
       - name: 上传前端静态文件
@@ -71,15 +72,36 @@ jobs:
           strip_components: 1
           rm: true
 
-      # 快车道重建:frontend 装入新静态文件,backend 换用新镜像
-      # —— 操作对象始终是 fastpath 自己的 compose,不会顶掉生产容器
-      - name: 重启生产容器
+      # 全部镜像构建成功后才切换容器:AI → backend → frontend
+      # 数据导入是独立维护操作,绝不放在本流水线中
+      - name: 构建前端镜像、更新生产容器并健康检查
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            set -e
             cd /www/AI-BlogHub/fastpath/blog-deploy-kit
-            docker compose -f docker-compose.server.yml up -d --build frontend
+            test -s frontend-static/homepage/index.html
+            docker compose -f docker-compose.server.yml build frontend
+            docker compose -f docker-compose.server.yml up -d ai-service
             docker compose -f docker-compose.server.yml up -d backend
+            docker compose -f docker-compose.server.yml up -d frontend
+
+            healthy=0
+            for i in $(seq 1 30); do
+              ai_health=$(docker exec bloghub-frontend wget -qO- http://ai-service:3002/health 2>/dev/null || true)
+              if printf '%s' "$ai_health" | grep -q '"db_ok":true' && docker exec bloghub-frontend wget -qO- http://backend:3001/ >/dev/null 2>&1; then
+                healthy=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$healthy" != 1 ]; then
+              echo '部署后健康检查失败,保留以下日志供回滚排查'
+              docker logs bloghub-ai --tail 40 2>&1 || true
+              docker logs bloghub-backend --tail 40 2>&1 || true
+              exit 1
+            fi
+            docker compose -f docker-compose.server.yml ps

@@ -12,7 +12,14 @@ if(import.meta.env.MODE==="development"){
     baseImgUrl="/api/files";
 }
 
+// 数据库里可能存文件名（xxx.jpg）也可能存完整地址，统一补成可访问的 URL
+const fileUrl = (url?: string | null) => {
+  if (!url) return ''
+  return /^(https?:|blob:|data:|\/)/.test(url) ? url : `${baseImgUrl}/${url}`
+}
+
 export {
   baseUrl,
-  baseImgUrl
+  baseImgUrl,
+  fileUrl
 }

@@ -6,13 +6,14 @@ export const useUserStore = defineStore('user',{
     name:'',
     nickname:'',
     avatar:'',
+    role:0,
     token:'',
   }),
   persist: {
     storage: localStorage,
   },
   actions: {
-    setUser(user: { id?: number; name?: string; nickname?: string; avatar?: string; token?: string }) {
+    setUser(user: { id?: number; name?: string; nickname?: string; avatar?: string; role?: number; token?: string }) {
       this.$patch(user)
     },
     clearUser() {

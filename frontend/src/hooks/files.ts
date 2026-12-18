@@ -15,7 +15,7 @@ export function useFile() {
             filesUrl: data.url,
         }
         deleteFileApi(request).then((res: any) => {
-            if (tackleCode(res.code)) {
+            if (tackleCode(res.code, res.message)) {
                 //前端数组静态删除
                 console.log(res)
             }

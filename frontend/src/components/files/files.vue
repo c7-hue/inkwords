@@ -1,21 +1,21 @@
 <template>
   <div class="files">
-    <div class="files_tool" v-show="selectedFilesId.length>0"><!-- //v-show 用于根据表达式值的真假来切换元素的可见性。 -->
-      <yk-space >
+    <div class="files_tool" v-show="selectedFilesId.length>0">
+      <yk-space align="center">
         <yk-checkbox :checked="checkedAll" :indeterminate="indeterminate" @change="handleChangeAll">
-          全选 
+          全选
         </yk-checkbox>
         <yk-text>已选择{{selectedFilesId.length}}项内容</yk-text>
         <yk-text type="primary" style="cursor: pointer" @click="removeAll">取消选择</yk-text>
       </yk-space>
-      <yk-space>
+      <yk-space align="center">
         <IconDeleteOutline class="files_tool-delete" @click="deleteFiles"/>
         <yk-popconfirm
       title="选择分组" placement="bottomRight" trigger="click" @cancel="cancel" @confirm="confirm">
       <IconSwitchOutline class="files_tool-switch"/>
       <template #content>
-        <yk-scrollbar ref="scrollbar" height="148px" class="subset">
-          <div v-for="item in subsetStore.data" class="subset__item" 
+        <yk-scrollbar height="148px" class="subset">
+          <div v-for="item in subsetStore.data" :key="item.id" class="subset__item"
           :class="{'subset-selected':subsetSelectedId==item.id}"
           @click="changeOption(item.id)"
           >
@@ -26,27 +26,33 @@
     </yk-popconfirm>
       </yk-space>
     </div>
-    <div class="files_main">
-      <FilesItem v-for="item in files"  :data="item" :key="item.id" @delete="deleteFile" @selected="selectFile" @changeSubsetId="changeSubset"/>    
+    <div class="files_main" v-if="files.length">
+      <FilesItem v-for="item in files"  :data="item" :key="item.id" @delete="deleteFile" @selected="selectFile" @changeSubsetId="changeSubset"/>
     </div>
-    <div class="pagination" v-show="count/props.pageSize > 1"> 
-      <yk-pagination :total="count" size="m" @change="changePage" :default-page-size="props.pageSize"></yk-pagination>  
+    <div class="files_empty" v-else-if="loaded">
+      <yk-empty description="这里还没有文件，点右上角「上传文件」试试" type="secondary"></yk-empty>
+    </div>
+    <div class="pagination" v-show="count/props.pageSize > 1">
+      <yk-pagination :total="count" size="m" @change="changePage" :default-page-size="props.pageSize"></yk-pagination>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, getCurrentInstance,watch} from 'vue'
+import { onMounted, ref, watch} from 'vue'
+import { YkMessage } from '@yike-design/ui'
 import FilesItem from './files-item.vue'
-import {useSubsetStore} from '../../store/subset';
-import './files.less'
-import {useCode} from '../../hooks/code'
-import {useUserStore} from '../../store/user'
-import {deleteFileApi,removeFileApi,getFileApi} from '../../api/index'
+import { useSubsetStore } from '../../store/subset';
+import { useSubset } from '../../hooks/subset';
+import { useCode } from '../../hooks/code'
+import { useUserStore } from '../../store/user'
+import { deleteFileApi, removeFileApi, getFileApi } from '../../api/index'
 
 const userStore = useUserStore()
 
 const {tackleCode}=useCode()
+// 移动 / 删除后分组数量会变，重新拉一次分组统计
+const { rawSubset } = useSubset()
 
 //store
 const subsetStore = useSubsetStore();
@@ -60,8 +66,12 @@ const props=withDefaults(defineProps<FileProps>(),{ // ① 声明 props 类型
   pageSize:16,                                       // ② 设置默认值
   subsetId:-1,
 })
-//总数
-const count = ref<number>(123)// 总共123个文件
+
+//总数（首次请求返回前为 0）
+const count = ref<number>(0)
+
+// 首次请求是否已返回（避免加载前闪一下空状态）
+const loaded = ref(false)
 
 // 数据内容
 const files=ref<any[]>([]);
@@ -87,22 +97,29 @@ const request:Request={// 当前第1页
 const drawData = (e: boolean) => {
   request.count = e;
 
-  getFileApi(request).then((res: any) => {  
-    if (tackleCode(res.code)) {
-      console.log(res.data)
+  getFileApi(request).then((res: any) => {
+    if (tackleCode(res.code, res.message)) {
+      const data = res.data || {}
       if (e) {
-        count.value = res.data.count
+        count.value = data.count
       }
-      let arr = res.data.list
       // 加入选择项
-      for (let i = 0; i < arr.length; i++) {
-        arr[i].selected = false;
+      const list = Array.isArray(data.list) ? data.list : []
+      for (let i = 0; i < list.length; i++) {
+        list[i].selected = false;
       }
-      files.value = arr
+      files.value = list
+      loaded.value = true
     }
   })
+}
 
-  // console.log(files.value)
+// 清空选择
+const clearSelection = () => {
+  selectedFilesId.value = []
+  checkedAll.value = false
+  indeterminate.value = false
+  files.value = files.value.map((file: any) => ({ ...file, selected: false }))
 }
 
 // 头部操作
@@ -112,27 +129,18 @@ const indeterminate = ref(false)// 半选状态（部分选中时显示横线）
 const handleChangeAll = (value: boolean) => {// 点击全选时切换状态
   checkedAll.value = value
   indeterminate.value = false
-  
-  // 更新所有文件的选中状态
   selectedFilesId.value = [];
   files.value = files.value.map((file: any) => {
-    const updatedFile = {
-      ...file,
-      selected: value
-    };
     if(value) {
       selectedFilesId.value.push(file.id);
     }
-    return updatedFile;
+    return { ...file, selected: value }
   });
 }
 
 //取消选择
 const removeAll=()=>{
-  selectedFilesId.value=[]
-  for(let i=0;i<files.value.length;i++){
-    files.value[i].selected=false
-  }
+  clearSelection()
 }
 
 //被选中图片ID的数组
@@ -142,48 +150,33 @@ const selectedFilesId = ref<number[]>([]);
 const selectFile=(e:any)=>{
   for(let i=0;i<files.value.length;i++){
     if(files.value[i].id==e.id){
-      // 使用响应式方式更新选中状态
       const newSelectedState = !files.value[i].selected;
-      files.value[i] = {
-        ...files.value[i],
-        selected: newSelectedState
-      };
-      
+      files.value[i] = { ...files.value[i], selected: newSelectedState };
+
       if(newSelectedState){
         selectedFilesId.value.push(e.id);
       }else{
-        //从数组中删除对应项
-        selectedFilesId.value.splice(selectedFilesId.value.indexOf(e.id),1); 
+        selectedFilesId.value.splice(selectedFilesId.value.indexOf(e.id),1);
       }
       //半选与全选
-      if(selectedFilesId.value.length==0){
-        indeterminate.value=false
-        checkedAll.value=false;
-      }else if(selectedFilesId.value.length==files.value.length){
-        indeterminate.value=false;
-        checkedAll.value=true;
-      }else{
-        indeterminate.value=true;
-        checkedAll.value=false;
-      }
+      indeterminate.value = selectedFilesId.value.length > 0 && selectedFilesId.value.length < files.value.length
+      checkedAll.value = selectedFilesId.value.length === files.value.length
     }
   }
 }
 
-// 删除
-// 删除单张图片
+// 删除单张文件
 const deleteFile = (id: number, url: string) => {
-  let request = {
+  const payload = {
     token: userStore.token,
     filesId: id,
     filesUrl: url,
   }
-  deleteFileApi(request).then((res: any) => {
-    if (tackleCode(res.code)) {
-      proxy.$message({ type: 'success', message: '删除成功' })
-      files.value = files.value.filter((item: any) => {
-        return item.id !== id
-      })
+  deleteFileApi(payload).then((res: any) => {
+    if (tackleCode(res.code, res.message)) {
+      YkMessage({ type: 'success', message: '删除成功' })
+      // 重新拉取，保证分页和分组数量正确
+      afterChanged()
     }
   })
 }
@@ -191,103 +184,53 @@ const deleteFile = (id: number, url: string) => {
 // 全部删除
 const deleteFiles = () => {
   if (selectedFilesId.value.length > 0) {
-    // 收集提交后端内容
-    let url = []
-    for (let i = 0; i < selectedFilesId.value.length; i++) {
-      for (let j = 0; j < files.value.length; j++) {
-        if (files.value[j].id == selectedFilesId.value[i]) {
-          url.push(files.value[j].url) // 注意：此处可能有逻辑错误，见下方分析
-        }
-      }
-    }
-
-    let request = {
+    const payload = {
       token: userStore.token,
       filesId: selectedFilesId.value.join(','),
-      filesUrl: url,
+      filesUrl: files.value
+        .filter((file: any) => selectedFilesId.value.includes(file.id))
+        .map((file: any) => file.url),
     }
 
-    deleteFileApi(request).then((res: any) => {
-      if (tackleCode(res.code)) {
-        proxy.$message({ type: 'primary', message: '删除成功~' })
-        // 从数据中移除已删除的文件 静态删除被删除的文件  
-        for (let i = 0; i < selectedFilesId.value.length; i++) {
-          files.value = files.value.filter((item: any) => {
-            return item.id !== selectedFilesId.value[i]
-          })
-        }
-        // 清除选择的ID
-        selectedFilesId.value = [];
+    deleteFileApi(payload).then((res: any) => {
+      if (tackleCode(res.code, res.message)) {
+        YkMessage({ type: 'success', message: '删除成功' })
+        afterChanged()
       }
     })
   }
 }
 
-// 翻页
+// 翻页（选择不跨页保留）
 const changePage=(e:number)=>{
-  // 保存当前选中的文件ID
-  const currentSelectedIds = [...selectedFilesId.value];
-  
-  request.nowPage=e; // 📄 更新当前页码（比如从1变成2）
-  drawData(false);// 🔄 重新加载数据，但不更新总数
-  
-  // 恢复选中状态（如果这些ID在新页面中存在）
-  selectedFilesId.value = [];
-  files.value = files.value.map((file: any) => {
-    const isSelected = currentSelectedIds.includes(file.id);
-    if(isSelected) {
-      selectedFilesId.value.push(file.id);
-    }
-    return {
-      ...file,
-      selected: isSelected
-    };
-  });
-  
-  // 更新全选和半选状态
-  if(selectedFilesId.value.length == 0){
-    indeterminate.value = false;
-    checkedAll.value = false;
-  } else if(selectedFilesId.value.length == files.value.length){
-    indeterminate.value = false;
-    checkedAll.value = true;
-  } else {
-    indeterminate.value = true;
-    checkedAll.value = false;
-  }
+  request.nowPage=e;
+  clearSelection()
+  drawData(false);
 }
 
-// 切换单张图片分组
+// 切换单张文件分组
 const changeSubset = (e: any) => {
-  console.log(e)
-
-  let request = {
+  const payload = {
     token: userStore.token,
     id: e.id,
     subsetId: e.subsetId,
   }
-  removeFileApi(request).then((res: any) => {
-    if (tackleCode(res.code)) {
-      // 静态删除列表项
-      files.value = files.value.filter((item: any) => {
-        return item.id !== e.id
-      })
-      // 将分组数字修改
-      for(let i=0;i<subsetStore.data.length;i++){
-        const item = subsetStore.data[i]
-        if(!item) continue
-        // 增加移动后分组
-        if(item.id==e.subsetId){
-          item.value++
-        }
-        // 减少移动前分组
-        if(item.id==props.subsetId &&props.subsetId!=-1){
-          item.value--
-        }  
-      } 
-      proxy.$message({ type: 'primary', message: '移动完成' })
+  removeFileApi(payload).then((res: any) => {
+    if (tackleCode(res.code, res.message)) {
+      YkMessage({ type: 'success', message: '移动完成' })
+      afterChanged()
     }
   })
+}
+
+// 增删改后：当前页删空了就退回上一页，再刷新列表与分组统计
+const afterChanged = () => {
+  if (files.value.length <= 1 && request.nowPage > 1) {
+    request.nowPage -= 1
+  }
+  clearSelection()
+  drawData(true)
+  rawSubset(2)
 }
 
 //分类选择
@@ -297,42 +240,26 @@ const changeOption=(e:number | string)=>{
   subsetSelectedId.value=e;
 }
 
-const proxy: any = getCurrentInstance()?.proxy
 function cancel() {
-  proxy.$message({ type: 'warning', message: '你点击了取消按钮' })
+  // 关掉弹层即可
 }
 
-// 切换多张图片分组
+// 切换多张文件分组
 function confirm() {
-  let request = {
+  if (subsetSelectedId.value === undefined) {
+    YkMessage({ type: 'warning', message: '请选择分组' })
+    return
+  }
+  const payload = {
     token: userStore.token,
     fileId: selectedFilesId.value.join(','),
     subsetId: subsetSelectedId.value,
   }
-  removeFileApi(request).then((res: any) => {
-    if (tackleCode(res.code)) {
-      // 静态删除列表项
-      for (let i = 0; i < selectedFilesId.value.length; i++) {
-        files.value = files.value.filter((item: any) => {
-          return item.id !== selectedFilesId.value[i]
-        })
-      }
-      // 将分组数字修改
-      for (let i = 0; i < subsetStore.data.length; i++) {
-        const item = subsetStore.data[i]
-        if(!item) continue
-        // 增加移动后分组
-        if (item.id === subsetSelectedId.value) {
-          item.value += selectedFilesId.value.length
-        }
-        // 减少移动前分组
-        if (item.id === props.subsetId && props.subsetId !== -1) {
-          item.value -= selectedFilesId.value.length
-        }
-      }
-      // 清除选择的ID
-      selectedFilesId.value = [];
-      proxy.$message({ type: 'primary', message: '移动完成' })
+  removeFileApi(payload).then((res: any) => {
+    if (tackleCode(res.code, res.message)) {
+      YkMessage({ type: 'success', message: '移动完成' })
+      subsetSelectedId.value = undefined
+      afterChanged()
     }
   })
 }
@@ -342,12 +269,15 @@ watch(
   // 查询数据
   request.subsetId=props.subsetId;
   request.nowPage=1;
+  loaded.value = false
   drawData(true);
 })
 
 onMounted(()=>{
-  drawData(true);// 🚀 页面刚打开时，首次加载数据+总数
+  drawData(true);// 页面刚打开时，首次加载数据+总数
 })
+
+defineExpose({ refresh: afterChanged })
 
 </script>
 
@@ -357,6 +287,7 @@ onMounted(()=>{
   border-radius: @radius-m;
   background: @bg-color-l;
   width: 100%;
+  box-sizing: border-box;
 
   &_tool{
     display: flex;
@@ -365,7 +296,7 @@ onMounted(()=>{
     padding: @space-l;
     border-radius: @radius-m;
     background: @bg-color-m;
-    
+
     &-delete,&-switch{
       color: @font-color-s;
       width: 20px;
@@ -375,7 +306,7 @@ onMounted(()=>{
         color: @font-color-l;
       }
     }
-    
+
   }
   &_main{
     padding:24px 0 32px;
@@ -383,6 +314,12 @@ onMounted(()=>{
     grid-template-columns: repeat(auto-fill,200px);
     row-gap:32px;
     column-gap:24px;
+    justify-content: center;
+  }
+  &_empty{
+    height: 400px;
+    display: flex;
+    align-items: center;
     justify-content: center;
   }
   .pagination{

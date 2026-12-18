@@ -4,7 +4,7 @@
 
 | 子域名 | 项目 | 状态 |
 |---|---|---|
-| `blog.zzlabai.top` | [AI-BlogHub 个人博客](https://github.com/c7-hue/AI-BlogHub)(源码公开) | ✅ 已上线 |
+| `blog.zzlabai.top` | [墨语 InkWords · AI 图文创作与分享平台](https://github.com/c7-hue/inkwords)(源码公开) | ✅ 已上线 |
 | `edu.zzlabai.top` | 智途好学 · 在线教育平台(源码私有仓 zhitu-edu) | ✅ 已上线(2026-10) |
 
 纯静态:一个 `index.html` + 一个 `style.css`,无框架、无构建,双击 `index.html` 即可本地预览。
@@ -27,7 +27,7 @@ zz-homepage/
 
 - [x] 备案:页脚挂 苏ICP备2026078874号 + 公安备案 苏公网安备32050602014783号(含警徽图标)
 - [x] 两个项目卡片「访问网站」可点,blog / edu 子域名均已上线
-- [x] AI-BlogHub 源码仓公开,「查看源码」按钮有效;zhitu-edu 私有,edu 卡不放源码按钮
+- [x] 墨语 InkWords 源码仓公开,「查看源码」按钮有效;zhitu-edu 私有,edu 卡不放源码按钮
 - [ ] `assets/avatar.jpg` 仍是「ZZ」占位图,待换真实头像
 - [ ] 简历 PDF 未挂主页(要挂的话:秋招目录里 `张文婕-南京晓庄学院-前端开发-2027届-18261446829.pdf` 改名 `张文婕-前端开发.pdf` 放 assets/,index.html 加下载按钮)
 - [ ] `blog-cover.png` 里文章卡带灰色破图占位图标,有空可重截一张干净的

@@ -17,6 +17,22 @@ export default defineConfig({
       '@': resolve(__dirname, 'src'),
     },
   },
+  // 预编译重依赖：否则首次访问对应页面时 vite 才发现新依赖，
+  // 触发"optimized dependencies changed, reloading page"——表现为点菜单时莫名整页刷新
+  optimizeDeps: {
+    include: [
+      'echarts',
+      'echarts/core',
+      'echarts/charts',
+      'echarts/components',
+      'echarts/renderers',
+      'echarts/features',
+      '@wangeditor/editor',
+      '@wangeditor/editor-for-vue',
+      'html2canvas',
+      'jspdf',
+    ],
+  },
   build: {
     chunkSizeWarningLimit: 700,
     rollupOptions: {

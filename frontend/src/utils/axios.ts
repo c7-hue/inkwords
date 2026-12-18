@@ -37,10 +37,17 @@ service.interceptors.response.use(
   },
   (error) => {
     if (error.response?.status === 401) {
+      // 登录态失效：清掉本地登录态并回登录页；本来就停在登录页（未登录）则不弹提示
       clearStoredUser()
-      if (window.location.pathname !== '/login') window.location.assign('/login')
+      if (window.location.pathname !== '/login') {
+        YkMessage({ type: 'warning', message: '登录已过期，请重新登录' })
+        window.location.assign('/login')
+      }
+      return Promise.reject(error)
     }
-    YkMessage({ type: 'warning', message: error.message })
+    // 后端回了业务提示（如 403「需要管理员权限」）就展示后端的，别只报一串状态码
+    const message = error.response?.data?.message || error.message
+    YkMessage({ type: 'warning', message })
     return Promise.reject(error)
   },
 )

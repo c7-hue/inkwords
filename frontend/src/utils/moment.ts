@@ -1,16 +1,14 @@
+// 补零：小于 10 的月/日/时/分/秒前补 0
+// （原先写的是 Number('0' + M)，'01' 转成数字又变回 1，等于没补）
+export const pad2 = (n: number) => (n < 10 ? `0${n}` : `${n}`)
+
 //时间YYYY.MM.DD
 export const moment = (date: Date) => {
   var d = new Date(date);
   var Y = d.getFullYear();
   var M = d.getMonth() + 1;
   var D = d.getDate();
-  if (M < 10) {
-    M = Number('0' + M);
-  }
-  if (D < 10) {
-    D = Number('0' + D);
-  }
-  var times = Y + '.' + M + '.' + D;
+  var times = Y + '.' + pad2(M) + '.' + pad2(D);
   return times;
 }
 
@@ -28,8 +26,6 @@ export const momentl = (date: string | number | Date) => {
   var D = d.getDate();
   // 现在时间
   var nn = n.getTime();
-  // var hh = n.getHours();
-  // var mm = n.getMinutes();
   var YY = n.getFullYear();
   var MM = n.getMonth() + 1;
   var DD = n.getDate();
@@ -41,42 +37,27 @@ export const momentl = (date: string | number | Date) => {
     time = Math.ceil((nn - dd) / 60 / 1000) + '分钟前';
     return time;
   } else if (60 * 60 * 1000 < (nn - dd) && D == DD && M == MM && Y == YY) {
-    if (m < 10) {
-m = Number('0' + m);
-    }
-    time = h + ':' + m;
+    time = h + ':' + pad2(m);
     return time;
   } else if (Y == YY) {
-    if (M < 10) {
-      M = Number('0' + M);
-    }
-    if (D < 10) {
-      D = Number('0' + D);
-    }
-    if (h < 10) {
-      h = Number('0' + h);
-    }
-    if (m < 10) {
-      m = Number('0' + m);
-    }
-    time = M + '/' + D + ' ' + h + ':' + m;
+    time = pad2(M) + '/' + pad2(D) + ' ' + pad2(h) + ':' + pad2(m);
     return time;
   } else {
-    if (M < 10) {
-      M = Number('0' + M);
-    }
-    if (D < 10) {
-      D = Number('0' + D);
-    }
-    if (h < 10) {
-      h = Number('0' + h);
-    }
-    if (m < 10) {
-      m = Number('0' + m);
-    }
-    time = Y + '/' + M + '/' + D + ' ' + h + ':' + m;
+    time = Y + '/' + pad2(M) + '/' + pad2(D) + ' ' + pad2(h) + ':' + pad2(m);
     return time;
   }
+}
+
+// 相对时间（设计稿「3 天前」样式）：1 分钟内「刚刚」→ N 分钟前 → N 小时前 → N 天前，超过 30 天回落到 YYYY.MM.DD
+export const momentRel = (date: string | number | Date) => {
+  const d = new Date(date);
+  const diff = Date.now() - d.getTime();
+  if (isNaN(d.getTime())) return '';
+  if (diff < 60 * 1000) return '刚刚';
+  if (diff < 60 * 60 * 1000) return Math.max(1, Math.floor(diff / 60000)) + ' 分钟前';
+  if (diff < 24 * 60 * 60 * 1000) return Math.floor(diff / 3600000) + ' 小时前';
+  if (diff < 30 * 24 * 60 * 60 * 1000) return Math.floor(diff / 86400000) + ' 天前';
+  return moment(d);
 }
 
 // 时间 hh:mm:ss
@@ -86,36 +67,17 @@ export const times = (date: string | number | Date) => {
   var m = d.getMinutes();
   var s = d.getSeconds();
 
-  if (h < 10) {
-    h = Number('0' + h);
-  }
-  if (m < 10) {
-    m = Number('0' + m);
-  }
-  if (s < 10) {
-      s = Number('0' + s);
-  }
-
-  var moment = h + ':' + m + ':' + s;
+  var moment = pad2(h) + ':' + pad2(m) + ':' + pad2(s);
   return moment;
 };
 
-// 修改后的 moment 函数（返回 YYYY-MM-DD）
+// 返回 YYYY-MM-DD
 export const momentd = (date: Date) => {
   var d = new Date(date);
   var Y = d.getFullYear();
   var M = d.getMonth() + 1;
   var D = d.getDate();
 
-  // 保持补零逻辑不变
-  if (M < 10) {
-    M = Number('0' + M); // 注意：这里最好保持为字符串，不要转成数字，否则 '01' 会变成 1
-  }
-  if (D < 10) {
-    D = Number('0' + D);
-  }
-
-  // 将连接符改为 '-'
-  var times = Y + '-' + M + '-' + D;
+  var times = Y + '-' + pad2(M) + '-' + pad2(D);
   return times;
 }

@@ -1,17 +1,17 @@
 <template>
-  <yk-space size="1" dir="vertical" class="file-view">
-    <top-title name="本地文件" :isSearch="false" style="margin-bottom:8px;">
+  <div class="file-view">
+    <TopTitle name="本地文件" :isSearch="false">
       <template #custom>
         <yk-space align="center">
           <yk-text type="third">图片、视频、音频大小不超过20M</yk-text>
-          <yk-upload :upload-url="uploadUrl" @handle-success="handleSuccess"></yk-upload>   
+          <UploadBox list-type="none" accept="image/*,video/*,audio/*" :multiple="true" @success="onUploaded" />
         </yk-space>
       </template>
-    </top-title>
+    </TopTitle>
 
     <subsetVue :classify="2" @nowSubset="nowSelect" />
-    <filesVue :subsetId="nowSubset" :pageSize="16" />
-  </yk-space>
+    <filesVue ref="filesRef" :subsetId="nowSubset" :pageSize="16" />
+  </div>
 </template>
 
 <script lang="ts" setup>
@@ -19,17 +19,13 @@ import { ref } from "vue"
 import TopTitle from '../components/bar/TopTitle.vue';
 import filesVue from '../components/files/files.vue';
 import subsetVue from '../components/subset/subset.vue';
-import { baseUrl } from '../utils/env';
-import {useCode} from '../hooks/code'
-
-const {tackleCode}=useCode()
+import UploadBox from '../components/upload/UploadBox.vue';
 
 const nowSubset = ref<number | string>(-1)
 
-const uploadUrl = `${baseUrl}/upload`
+const filesRef = ref<InstanceType<typeof filesVue> | null>(null)
 
 const nowSelect = (e: { id: number | string; type: string }) => {
-  // console.log(e)
   if (e.type === "all") {
     nowSubset.value = -1
   } else if (e.type === "subset" || e.type === "exclude") {
@@ -37,28 +33,17 @@ const nowSelect = (e: { id: number | string; type: string }) => {
   }
 }
 
-// <!-- 图片提交 -->
-const handleSuccess = (e: any) => {
-  if (tackleCode(e.code)) {
-    // 刷新当前页面
-    location.reload()
-  }
+// 上传成功后刷新列表（不再整页 reload）
+const onUploaded = () => {
+  filesRef.value?.refresh?.()
 }
-
 </script>
 
 <style lang="less" scoped>
 .file-view {
   width: 100%;
-}
-</style>
-<style lang="less">
-.file-view {
-  .yk-upload {
-    width: auto !important;
-  }
-  .yk-upload__file-button {
-    margin-right: 0;
-  }
+  display: flex;
+  flex-direction: column;
+  gap: @space-xl;
 }
 </style>

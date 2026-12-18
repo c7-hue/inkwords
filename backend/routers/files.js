@@ -1,53 +1,22 @@
-const multer = require('multer');
 const serve = require('../controller/serve')
+const upload = require('../lib/upload')
+const jwt = require('../lib/jwt')
+const { nowStr } = require('../lib/util')
 
-//生成随机数
-function random(min, max) {
-    return Math.floor(Math.random() * (max - min)) + min;
-}
-
-// 设置存储配置
-const storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        cb(null, './data/files'); // 保存文件的目录
-    },
-    filename: function (req, file, cb) {
-        let name = '';
-        
-        //正则匹配后缀名
-        const files = file.originalname.split('.') 
-        // let type = file.originalname.replace(/.+\.\/, ".")
-        let type='.'+files[1]
-        name=new Date().getTime()+random(1,1000)+type
-        
-        cb(null, name); // 保存文件的名称，避免重名冲突
-    }
-});
-
-// 创建 multer 实例
-const upload = multer({ storage: storage });
-
+// 文件上传（挂在 index 路由之后，受登录中间件保护）
+// 记录归属当前登录用户，并写入文件大小；类型/大小限制见 lib/upload.js
 module.exports = function (app) {
-
-    app.post('/upload', upload.single('file'), (req, res) => {
-        try {
-            // 文件已经保存到了 `uploads/` 目录下，并且 `req.file` 包含了文件的信息
-            // console.log(req.file);
-            // res.send('文件上传成功! ');
-            const file = req.file.originalname.split('.')
-            let data={
-                url:req.file.filename,
-                file_name:file[0],
-                format:file[1],
-                subset_id:0,
-                moment:new Date()
-            }
-            serve.upload(data,res)
-            
-        } catch (err) {
-            res.send({
-                code: 400
-            })
-        }
-    })
+  app.post('/upload', upload.media.single('file'), (req, res, next) => {
+    // 中文文件名乱码修复（busboy 按 latin1 解码所致），详见 lib/upload.js fixOriginalName
+    const originalName = upload.fixOriginalName(req.file.originalname)
+    serve.upload({
+      url: req.file.filename,
+      file_name: originalName.replace(/\.[^.]*$/, ''),
+      format: upload.extOf(originalName),
+      size: req.file.size,
+      subset_id: 0,
+      user_id: jwt.verifyToken(req.authToken).uid,
+      moment: nowStr(),
+    }, res).catch(next)
+  })
 }

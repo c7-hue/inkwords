@@ -42,7 +42,7 @@ export interface LabelData{
   moment?:Date;
 }
 
-// 文章
+// 笔记
 export interface ArticleData{
   id: number;
   title: string;
@@ -58,12 +58,12 @@ export interface ArticleData{
   content?:string;//内容
 }
 
-// 日记
+// 合集
 export interface DiaryDate {
   id: number;
   title?: string;
   moment: Date; //时间
-  weather_id: number; //天气
+  weather_id: number | null; //天气（没选就是 null）
   content?: string;
   picture?: string;
 }
