@@ -39,9 +39,9 @@ async function chatStream(token, body) {
   const rows = [];
   try {
     // Q1：RAG 检索问答（问题命中站内已索引文章）
-    const q1 = await chat(user.token, { message: '平台上那篇讲毕设架构图的笔记，作者是怎么从一句话走到架构图的？', rag: true });
+    const q1 = await chat(user.token, { message: '平台上那篇讲架构图的笔记，作者是怎么从一句话走到架构图的？', rag: true });
     rows.push({
-      用例: 'RAG 检索问答', 问题: '平台上那篇讲毕设架构图的笔记，作者是怎么从一句话走到架构图的？',
+      用例: 'RAG 检索问答', 问题: '平台上那篇讲架构图的笔记，作者是怎么从一句话走到架构图的？',
       耗时ms: q1.ms, 走了RAG: q1.json.rag !== false,
       来源数: (q1.json.sources || q1.json.data && q1.json.data.sources || []).length,
       回答摘录: String(q1.json.response || q1.json.data && q1.json.data.response || JSON.stringify(q1.json)).slice(0, 300),

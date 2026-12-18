@@ -12,7 +12,7 @@
 ├── backend/     # 后端服务（Node.js + Express + MySQL，端口 3001），接口测试在 backend/test/
 ├── ai-service/  # AI 微服务（Python + FastAPI：RAG 检索增强问答，端口 3002）
 ├── tests/       # 页面级 e2e 测试（Playwright），说明见 tests/README.md
-└── docs/        # 开发文档（功能清单 / 数据库设计 / 接口文档 / 论文大纲）
+└── docs/        # 开发文档（功能清单 / 数据库设计 / 接口文档）
 ```
 
 ## 技术栈

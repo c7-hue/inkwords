@@ -18,3 +18,6 @@ backend/data/
 # 测试与性能运行的原始记录（策划后的文档报告仍可提交）
 tests/perf/results/
 tests/ai-live/record-*.md
+
+# 个人论文材料,不进公开仓库
+docs/thesis-outline.md

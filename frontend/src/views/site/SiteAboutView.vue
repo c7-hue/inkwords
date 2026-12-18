@@ -14,7 +14,7 @@
           <div class="about-card__head">项目简介</div>
           <p class="about-card__text">墨语是一个基于 Vue 3 与大语言模型的图文内容创作与分享平台，</p>
           <p class="about-card__text">融合 AI 辅助创作与社区互动，帮助创作者高效产出优质内容。</p>
-          <p class="about-card__text">本项目为本科毕业设计作品，正在持续迭代完善中。</p>
+          <p class="about-card__text">这是开发者独立设计并实现的个人项目，正在持续迭代完善中。</p>
         </div>
       </div>
 
