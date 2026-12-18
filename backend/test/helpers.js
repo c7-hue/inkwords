@@ -12,8 +12,27 @@ const { FILES_DIR } = require('../lib/mkdir')
 
 const BASE = process.env.BACKEND_URL || 'http://127.0.0.1:3001'
 
-// 库连接就绪（测试里要直接查库核对结果）
-const ready = db.ready
+// 种子管理员：空库时第一个注册的账号会被后端自动设为管理员（serve.register 的产品语义），
+// 测试环境必须模拟「系统已初始化」——否则 CI 全新空库里,各测试文件的第一个 registerUser
+// 会意外成为管理员(发笔记免审/可调管理接口),而 purgeUser 清空后又让下一个文件重蹈覆辙。
+let seedAdmin = null
+async function ensureSeedAdmin() {
+  if (seedAdmin) return seedAdmin
+  const rows = await query('select count(*) as count from users')
+  if (rows[0].count > 0) {
+    const admins = await query('select id, name from users where role=1 limit 1')
+    seedAdmin = admins[0] || { id: 1, name: 'demo' }
+    return seedAdmin
+  }
+  // 空库：走注册接口种下首个账号(产品语义即管理员),常驻不删
+  const res = await post('/register', { name: 'seed_admin', password: 'seed-admin-pass-123', nickname: '种子管理员' })
+  if (res.json.code !== 200) throw new Error(`种子管理员注册失败: ${JSON.stringify(res.json)}`)
+  seedAdmin = { id: res.json.data.id, name: 'seed_admin', token: res.json.data.token }
+  return seedAdmin
+}
+
+// 库连接就绪 + 种子就绪（测试里要直接查库核对结果）
+const ready = db.ready.then(() => ensureSeedAdmin())
 
 const query = (sql, values) => db.query2(sql, values)
 
